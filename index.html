@@ -876,6 +876,7 @@ reply.addEventListener('input', () => cyc.classList.toggle('hidden', reply.value
 /* ---------- Grain portrait strip: soft clustered grain; the cursor darkens it like spreading ink ---------- */
 /* Soft clustered grain, measured from the reference: grey-beige specks that clump into
    2–3 px clusters, low contrast on the paper. pix = RGBA of the photo at half size. */
+function smooth01(v) { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); }
 function blurNoise(W, H, r) {
   let a = new Float32Array(W * H);
   for (let i = 0; i < a.length; i++) a[i] = Math.random();
@@ -964,7 +965,7 @@ function build() {
   const nz = blurNoise(GW, GH, 1);
   const fade = u => smooth(Math.min(u, 1 - u) / (P.edgeFade / 100));
   makeGrain(gLight, GW, GH, pix, SW, SH, nz, d => c01(d * 1.15), [118, 109, 97], fade);
-  makeGrain(gDark, GW, GH, pix, SW, SH, nz, d => c01(0.14 + d * 1.2), [96, 89, 80], fade);
+  makeGrain(gDark, GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.14 + d * 1.2) * smooth01((d - 0.06) / 0.12), [96, 89, 80], fade);
   cell = 10 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell); field = new Float32Array(FW * FH);
   gMask.width = FW; gMask.height = FH;
   ready = true; drawStrip(); return true;

@@ -968,13 +968,74 @@ INDUSTRIES.forEach((name, i) => {
 const colorEl = document.getElementById('photoColor');
 colorEl.style.backgroundImage = 'url("' + PHOTO + '")';
 const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
-// the grain drifts: dots slowly melt into new shapes, as in the reference. Keyframes of grain whose noise
-// turns smoothly through noise-space (a·cosθ + b·sinθ), cross-faded continuously, so nothing ever jumps.
-const GRAIN_FRAMES = 16, STEP = 0.24;   // seconds per keyframe → one slow loop every ~3.8 s
-const LF = Array.from({ length: GRAIN_FRAMES }, () => document.createElement('canvas'));   // light grain, right side only
-const DF = Array.from({ length: GRAIN_FRAMES }, () => document.createElement('canvas'));   // darker grain for the brush
-const curL = document.createElement('canvas'), curD = document.createElement('canvas');   // the blended grain on screen now
-let light = LF[0], dark = DF[0], grainCount = 1, buildId = 0;
+// Live grain, as on the reference: computed fresh on the GPU every frame. Each speck's noise turns smoothly
+// to a new random value (variance-preserving, so contrast never dips); the whole pattern reshuffles in ~0.3 s,
+// measured from the reference screen recording. No pre-made frames, no loop.
+const GRAIN_RATE = 6.5;
+const light2d = document.createElement('canvas'), dark2d = document.createElement('canvas');   // static fallback
+const glc = document.createElement('canvas');
+const gl = reduce ? null : glc.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: true });
+let glProg = null, glU = {}, glTex = null, glReady = false, GWs = 1, GHs = 1;
+if (gl) {
+  const vs = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+  const fs = `#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D uPhoto; uniform vec2 uG, uS; uniform float uSplit, uT, uFade;
+out vec4 o;
+uint pcg(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v.x; }
+float hf(uvec3 v){ return float(pcg(v) >> 8u) / 16777215.; }
+float speck(vec2 c){                       // one speck's noise, centred: turns from one random value to the next
+  uvec2 q = uvec2(c + 4096.);
+  float t = uT + hf(uvec3(q, 7777u)) * 4.; // each speck on its own clock
+  float s = floor(t), w = t - s; uint si = uint(s);
+  float a = hf(uvec3(q, si)) - .5, b = hf(uvec3(q, si + 1u)) - .5;
+  float g = w * 1.5707963;
+  return a * cos(g) + b * sin(g);
+}
+void main(){
+  float row = uG.y * 2. - 1. - floor(gl_FragCoord.y), x = floor(gl_FragCoord.x);
+  bool dk = row >= uG.y; float y = dk ? row - uG.y : row;
+  if (!dk && x < uSplit) { o = vec4(0.); return; }
+  ivec2 sp = ivec2(min(uS.x - 1., floor(x * uS.x / uG.x)), min(uS.y - 1., floor(y * uS.y / uG.y)));
+  vec4 px = texelFetch(uPhoto, sp, 0);
+  float l = dot(px.rgb, vec3(.299, .587, .114)); l = l * px.a + (1. - px.a);
+  float d = 1. - l, k;
+  if (dk) k = d < .06 ? 0. : clamp(.18 + d * 1.15, 0., 1.) * smoothstep(.06, .18, d);
+  else k = clamp(d * 1.1 - .04, 0., 1.);
+  if (uFade > .5) k *= 1. - .92 * smoothstep(.54, .66, x / uG.x);
+  float n = 0.;                             // 3x3 box of specks = the soft 2-3 px clusters
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) n += speck(vec2(x + float(i), y + float(j)));
+  n = clamp(.5 + (n / 9.) / (.0962 * 2.8), 0., 1.);
+  float v = k < .03 ? 0. : clamp(k + (n - .5) * .62 * min(1., k * 4.), 0., 1.);
+  vec3 P = vec3(216., 204., 178.) / 255., I = (dk ? vec3(96., 89., 80.) : vec3(118., 109., 97.)) / 255.;
+  o = vec4(mix(P, I, v), 1.);
+}`;
+  const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return gl.getShaderParameter(x, gl.COMPILE_STATUS) ? x : (console.warn(gl.getShaderInfoLog(x)), null); };
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  if (v && f) {
+    glProg = gl.createProgram(); gl.attachShader(glProg, v); gl.attachShader(glProg, f); gl.linkProgram(glProg);
+    if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) glProg = null;
+  }
+  if (glProg) {
+    gl.useProgram(glProg);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(glProg, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    for (const n of ['uPhoto', 'uG', 'uS', 'uSplit', 'uT', 'uFade']) glU[n] = gl.getUniformLocation(glProg, n);
+    glTex = gl.createTexture();
+  }
+}
+function glDraw(now) {
+  gl.uniform1f(glU.uT, (now / 1000 * GRAIN_RATE) % 65536);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function drawGrain(c, which) {   // which: 0 = light (paper) grain, 1 = darker brush grain
+  if (glReady) c.drawImage(glc, 0, which * GHs, GWs, GHs, 0, 0, W, H);
+  else c.drawImage(which ? dark2d : light2d, 0, 0, W, H);
+}
+let buildId = 0;
 const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
 const mask = document.createElement('canvas'), mctx = mask.getContext('2d');
 const img = new Image(); img.crossOrigin = 'anonymous';
@@ -1048,7 +1109,7 @@ function build() {
   W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
   const GW = Math.round(innerWidth), GH = Math.round(innerHeight);   // grain at screen-pixel scale
   for (const c of [cv, tmp]) { c.width = W; c.height = H; }
-  for (const c of [...LF, ...DF, curL, curD]) { c.width = GW; c.height = GH; }
+  GWs = GW; GHs = GH;
   // scale to cover with some zoom, face centre on the split, eyes at EYES_AT
   const vw = innerWidth, vh = innerHeight, split = splitX() || vw * 0.5;
   const sc = Math.max(vw / img.naturalWidth, vh / img.naturalHeight) * ZOOM;
@@ -1064,20 +1125,22 @@ function build() {
   let pix; try { pix = sx.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
   const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const textFade = innerWidth >= 810 ? (u => 1 - 0.92 * smooth01((u - 0.54) / 0.12)) : null;   // keep the text column almost clean
-  const na = blurNoise(GW, GH, 1), nb = blurNoise(GW, GH, 1), nz = new Float32Array(na.length);
-  const splitPx = Math.floor(split), myBuild = ++buildId;
-  const makeFrame = f => {
-    const th = 2 * Math.PI * f / GRAIN_FRAMES, c = Math.cos(th), s = Math.sin(th);
-    for (let i = 0; i < nz.length; i++) nz[i] = 0.5 + (na[i] - 0.5) * c + (nb[i] - 0.5) * s;
-    makeGrain(LF[f], GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97], textFade);
-    makeGrain(DF[f], GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.18 + d * 1.15) * smooth01((d - 0.06) / 0.12), [96, 89, 80], textFade);
-    LF[f].getContext('2d').clearRect(0, 0, splitPx, GH);
-  };
-  makeFrame(0); grainCount = 1; light = LF[0]; dark = DF[0];
-  if (!reduce) {   // the remaining keyframes are made in the background, one per tick, so the page never stalls
-    let f = 1;
-    const next = () => { if (myBuild !== buildId) return; makeFrame(f); if (++f < GRAIN_FRAMES) setTimeout(next, 16); else grainCount = GRAIN_FRAMES; };
-    setTimeout(next, 400);
+  if (glProg) {   // live grain: upload the photo once, the shader does the rest every frame
+    glc.width = GW; glc.height = GH * 2; gl.viewport(0, 0, GW, GH * 2);
+    gl.bindTexture(gl.TEXTURE_2D, glTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sm);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(glU.uPhoto, 0); gl.uniform2f(glU.uG, GW, GH); gl.uniform2f(glU.uS, SW, SH);
+    gl.uniform1f(glU.uSplit, Math.floor(split)); gl.uniform1f(glU.uFade, textFade ? 1 : 0);
+    glDraw(performance.now()); glReady = true;
+  } else {        // no WebGL2 or reduced motion: one still grain, as before
+    for (const c of [light2d, dark2d]) { c.width = GW; c.height = GH; }
+    const nz = blurNoise(GW, GH, 1);
+    makeGrain(light2d, GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97], textFade);
+    makeGrain(dark2d, GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.18 + d * 1.15) * smooth01((d - 0.06) / 0.12), [96, 89, 80], textFade);
+    light2d.getContext('2d').clearRect(0, 0, Math.floor(split), GH);
   }
   // the grain shows only on the right of the split; the left stays colour until brushed
   splitDev = split * dpr;
@@ -1093,7 +1156,7 @@ function build() {
 function render() {
   if (!ready) return;
   ctx.clearRect(0, 0, W, H);
-  ctx.imageSmoothingEnabled = true; ctx.drawImage(light, 0, 0, W, H);
+  ctx.imageSmoothingEnabled = true; drawGrain(ctx, 0);
   let any = false;
   const md = mctx.createImageData(FW, FH), m = md.data;
   for (let gy = 0; gy < FH; gy++) for (let gx = 0; gx < FW; gx++) {
@@ -1106,7 +1169,7 @@ function render() {
   if (!any) return;
   mctx.putImageData(md, 0, 0);
   tctx.globalCompositeOperation = 'copy';
-  tctx.imageSmoothingEnabled = true; tctx.drawImage(dark, 0, 0, W, H);
+  tctx.imageSmoothingEnabled = true; drawGrain(tctx, 1);
   tctx.globalCompositeOperation = 'destination-in';
   tctx.imageSmoothingEnabled = true;
   tctx.drawImage(mask, 0, 0, FW * cell, FH * cell);
@@ -1155,19 +1218,11 @@ addEventListener('pointermove', e => {
   if (!raf) raf = requestAnimationFrame(loop);
 }, { passive: true });
 document.addEventListener('pointerleave', () => { last = null; });
-(function drift() {   // continuous cross-fade between neighbouring keyframes (~30 fps; paused when hidden, scrolled away or reduced motion)
-  let lastDraw = 0;
-  const lc = curL.getContext('2d'), dc = curD.getContext('2d');
+(function live() {   // redraw the grain every frame (paused when the tab is hidden or the portrait is scrolled away)
   const tick = now => {
     requestAnimationFrame(tick);
-    if (!ready || reduce || grainCount < GRAIN_FRAMES || document.hidden || scrollY > innerHeight * 1.2 || now - lastDraw < 32) return;
-    lastDraw = now;
-    const ph = (now / 1000 / STEP) % GRAIN_FRAMES, i = Math.floor(ph), j = (i + 1) % GRAIN_FRAMES, t = ph - i;
-    for (const [c, F] of [[lc, LF], [dc, DF]]) {
-      c.globalAlpha = 1; c.drawImage(F[i], 0, 0);
-      c.globalAlpha = t; c.drawImage(F[j], 0, 0);
-    }
-    light = curL; dark = curD;
+    if (!ready || !glReady || document.hidden || scrollY > innerHeight * 1.2) return;
+    glDraw(now);
     if (!raf) render();
   };
   requestAnimationFrame(tick);

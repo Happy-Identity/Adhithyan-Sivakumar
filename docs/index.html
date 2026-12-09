@@ -781,6 +781,34 @@ input[type=file]{display:none}
   .consent, .form-error { font-size: 12px; }
 }
 
+/* ---------- Phone text sizes, following the reference's phone scale (as on the About page):
+   12px menu, 11–13px labels and text, the four links in one row like the reference ---------- */
+@media (max-width: 809.98px) {
+  .topbar { padding: 16px 14px 0; font-size: 12px; white-space: nowrap; }
+  .main { padding: 34px 14px 28px; }
+  .meta { font-size: 11px; padding-bottom: 8px; }
+  .clock { gap: 6px; }
+  .portrait { height: 104px; }
+  .social { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; flex-wrap: nowrap; gap: 0; padding-top: 10px; }
+  .social li:nth-child(even) { text-align: left; }
+  .social a { font-size: calc((100vw - 28px) / 17.6); letter-spacing: -0.03em; }
+  .form { padding-top: 34px; gap: 10px; }
+  .field { height: 42px; }
+  .field-label, .input, .cycling { font-size: 13px; }
+  .row { gap: 6px; }
+  .message { margin-top: 10px; }
+  .message-head { padding: 14px 12px 0; gap: 10px; }
+  .textarea { font-size: 13px; min-height: 96px; }
+  .rec-buttons { gap: 12px; }
+  .rec-btn { font-size: 12px; gap: 5px; }
+  .rec-btn svg { width: 14px; height: 14px; }
+  .rec-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .hint { font-size: 11px; }
+  .submit { height: 44px; font-size: 13px; }
+  .consent, .form-error { font-size: 11px; }
+  .footer { font-size: 11px; padding-top: 44px; gap: 8px; }
+}
+
 /* ---------- CRT TV frame (drawn by script) ---------- */
 .vignette { display: none; }
 .tv { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; image-rendering: auto; }

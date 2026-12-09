@@ -981,29 +981,68 @@ function splitX() {
   if (v.endsWith('vw')) return innerWidth * parseFloat(v) / 100;
   return parseFloat(v) || 0;
 }
-function grain(target, pix, SW, SH, tone, ink) {
-  const t = target.getContext('2d');
-  const out = t.createImageData(W, H), o32 = new Uint32Array(out.data.buffer);
-  const paper = (255 << 24) | (178 << 16) | (204 << 8) | 216;            // #d8ccb2
-  const inkPx = (255 << 24) | (ink[2] << 16) | (ink[1] << 8) | ink[0];
+/* Soft clustered grain, measured from the reference: grey-beige specks that clump into
+   2–3 px clusters, low contrast on the paper. pix = RGBA of the photo at half size. */
+function blurNoise(W, H, r) {
+  let a = new Float32Array(W * H);
+  for (let i = 0; i < a.length; i++) a[i] = Math.random();
+  const b = new Float32Array(W * H), n = 2 * r + 1;
+  for (let pass = 0; pass < 1; pass++) {
+    for (let y = 0; y < H; y++) {                       // horizontal
+      let s = 0; const o = y * W;
+      for (let x = -r; x <= r; x++) s += a[o + Math.min(W - 1, Math.max(0, x))];
+      for (let x = 0; x < W; x++) {
+        b[o + x] = s / n;
+        s += a[o + Math.min(W - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < W; x++) {                       // vertical
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += b[Math.min(H - 1, Math.max(0, y)) * W + x];
+      for (let y = 0; y < H; y++) {
+        a[y * W + x] = s / n;
+        s += b[Math.min(H - 1, y + r + 1) * W + x] - b[Math.max(0, y - r) * W + x];
+      }
+    }
+  }
+  // stretch to 0..1 around the mean so the clusters have clear, soft shapes
+  let m = 0; for (let i = 0; i < a.length; i++) m += a[i]; m /= a.length;
+  let v = 0; for (let i = 0; i < a.length; i++) v += (a[i] - m) * (a[i] - m); const sd = Math.sqrt(v / a.length) || 1;
+  for (let i = 0; i < a.length; i++) { const z = 0.5 + (a[i] - m) / (sd * 2.8); a[i] = z < 0 ? 0 : z > 1 ? 1 : z; }
+  return a;
+}
+function makeGrain(canvas, W, H, pix, SW, SH, noise, tone, ink, fadeX) {
+  const t = canvas.getContext('2d');
+  const out = t.createImageData(W, H), o = out.data;
+  const P = [216, 204, 178];                          // paper
+  const sx = SW / W, sy = SH / H;
   for (let y = 0; y < H; y++) {
-    const row = Math.min(SH - 1, y >> 1) * SW;
+    const row = Math.min(SH - 1, (y * sy) | 0) * SW;
     for (let x = 0; x < W; x++) {
-      const p = (row + Math.min(SW - 1, x >> 1)) * 4;
-      const a = pix[p + 3] / 255;
+      const p = (row + Math.min(SW - 1, (x * sx) | 0)) * 4;
+      const al = pix[p + 3] / 255;
       let l = (0.299 * pix[p] + 0.587 * pix[p + 1] + 0.114 * pix[p + 2]) / 255;
-      l = l * a + (1 - a);                                               // transparent = paper
-      const k = tone(1 - l);
-      o32[y * W + x] = Math.random() < k ? inkPx : paper;
+      l = l * al + (1 - al);
+      let k = tone(1 - l);
+      if (fadeX) k *= fadeX(x / W);
+      const n = noise[y * W + x];
+      // the photo sets the grey level; the clustered noise mottles it into soft grain
+      let v = k < 0.03 ? 0 : k + (n - 0.5) * 0.62 * Math.min(1, k * 4);
+      v = v < 0 ? 0 : v > 1 ? 1 : v;
+      const i = (y * W + x) * 4;
+      o[i] = P[0] + (ink[0] - P[0]) * v; o[i + 1] = P[1] + (ink[1] - P[1]) * v; o[i + 2] = P[2] + (ink[2] - P[2]) * v; o[i + 3] = 255;
     }
   }
   t.putImageData(out, 0, 0);
 }
+
 function build() {
   if (!img.naturalWidth) return;
   dpr = Math.min(1.5, devicePixelRatio || 1);
   W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
-  for (const c of [cv, light, dark, tmp]) { c.width = W; c.height = H; }
+  const GW = Math.round(innerWidth), GH = Math.round(innerHeight);   // grain at screen-pixel scale
+  for (const c of [cv, tmp]) { c.width = W; c.height = H; }
+  for (const c of [light, dark]) { c.width = GW; c.height = GH; }
   // scale to cover with some zoom, face centre on the split, eyes at EYES_AT
   const vw = innerWidth, vh = innerHeight, split = splitX() || vw * 0.5;
   const sc = Math.max(vw / img.naturalWidth, vh / img.naturalHeight) * ZOOM;
@@ -1018,11 +1057,12 @@ function build() {
   sx.drawImage(img, cx * dpr / 2, cy * dpr / 2, cw * dpr / 2, ch * dpr / 2);
   let pix; try { pix = sx.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
   const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
-  grain(light, pix, SW, SH, d => c01((d - 0.04) * 1.15) * 0.82, [96, 88, 80]);
-  grain(dark, pix, SW, SH, d => c01(0.14 + d * 1.0), [78, 72, 66]);
+  const nz = blurNoise(GW, GH, 1);
+  makeGrain(light, GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97]);
+  makeGrain(dark, GW, GH, pix, SW, SH, nz, d => c01(0.18 + d * 1.15), [96, 89, 80]);
   // the grain shows only on the right of the split; the left stays colour until brushed
   splitDev = split * dpr;
-  lctx.clearRect(0, 0, Math.floor(splitDev), H);
+  lctx.clearRect(0, 0, Math.floor(split), GH);
   cell = 6 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell);
   field = new Float32Array(FW * FH); noise = new Float32Array(FW * FH);
   for (let i = 0; i < noise.length; i++) noise[i] = Math.random();
@@ -1032,7 +1072,7 @@ function build() {
 function render() {
   if (!ready) return;
   ctx.clearRect(0, 0, W, H);
-  ctx.drawImage(light, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(light, 0, 0, W, H);
   let any = false;
   const md = mctx.createImageData(FW, FH), m = md.data;
   for (let gy = 0; gy < FH; gy++) for (let gx = 0; gx < FW; gx++) {
@@ -1046,7 +1086,7 @@ function render() {
   if (!any) return;
   mctx.putImageData(md, 0, 0);
   tctx.globalCompositeOperation = 'copy';
-  tctx.drawImage(dark, 0, 0);
+  tctx.imageSmoothingEnabled = true; tctx.drawImage(dark, 0, 0, W, H);
   tctx.globalCompositeOperation = 'destination-in';
   tctx.imageSmoothingEnabled = true;
   tctx.drawImage(mask, 0, 0, FW * cell, FH * cell);

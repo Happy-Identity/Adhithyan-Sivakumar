@@ -973,7 +973,7 @@ const dark = document.createElement('canvas'), dkctx = dark.getContext('2d');   
 const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
 const mask = document.createElement('canvas'), mctx = mask.getContext('2d');
 const img = new Image(); img.crossOrigin = 'anonymous';
-const BRUSH = 88;            // brush radius in px
+const BRUSH = 31;            // brush half-width in px (ribbon about 50 px wide)
 const HOLD = 1.1, FADE = 2.2; // seconds a stroke stays solid, then seconds to erode away
 let W = 0, H = 0, dpr = 1, field, noise, FW = 0, FH = 0, cell = 6, raf = 0, ready = false, last = null, splitDev = 0;
 function splitX() {
@@ -1063,9 +1063,12 @@ function build() {
   // the grain shows only on the right of the split; the left stays colour until brushed
   splitDev = split * dpr;
   lctx.clearRect(0, 0, Math.floor(split), GH);
-  cell = 6 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell);
+  cell = 3 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell);
   field = new Float32Array(FW * FH); noise = new Float32Array(FW * FH);
   for (let i = 0; i < noise.length; i++) noise[i] = Math.random();
+  for (let gy = 1; gy < FH - 1; gy++) for (let gx = 1; gx < FW - 1; gx++) {          // small bites along the tear
+    const i = gy * FW + gx; noise[i] = noise[i] * 0.55 + (noise[i - 1] + noise[i + 1] + noise[i - FW] + noise[i + FW]) * 0.1125;
+  }
   mask.width = FW; mask.height = FH;
   ready = true; render();
 }
@@ -1079,7 +1082,7 @@ function render() {
     const i = gy * FW + gx, f = field[i];
     if (f < 0.01) continue;
     let a;
-    if ((gx + 0.5) * cell < splitDev) a = f > 0.32 + noise[i] * 0.42 ? 1 : 0;   // colour side: solid band with an eroding, ragged edge
+    if ((gx + 0.5) * cell < splitDev) a = f > 0.42 + (noise[i] - 0.5) * 0.3 ? 1 : 0;   // colour side: ribbon with torn, ragged edges
     else a = Math.min(1, f * 0.9);                                              // dotted side: soft darkening
     if (a) { m[i * 4 + 3] = a * 255; any = true; }
   }
@@ -1088,7 +1091,7 @@ function render() {
   tctx.globalCompositeOperation = 'copy';
   tctx.imageSmoothingEnabled = true; tctx.drawImage(dark, 0, 0, W, H);
   tctx.globalCompositeOperation = 'destination-in';
-  tctx.imageSmoothingEnabled = true;
+  tctx.imageSmoothingEnabled = false;
   tctx.drawImage(mask, 0, 0, FW * cell, FH * cell);
   ctx.drawImage(tmp, 0, 0);
 }
@@ -1098,7 +1101,7 @@ function splat(x, y, amt) {
   const y0 = Math.max(0, Math.floor((cy - R * 1.4) / cell)), y1 = Math.min(FH - 1, Math.ceil((cy + R * 1.4) / cell));
   for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
     const dx = (gx + .5) * cell - cx, dy = (gy + .5) * cell - cy, i = gy * FW + gx;
-    const v = field[i] + Math.exp(-(dx * dx + dy * dy) / r2) * amt; field[i] = v > 2 ? 2 : v;
+    const v = field[i] + Math.exp(-(dx * dx + dy * dy) / r2) * amt; field[i] = v > 1.8 ? 1.8 : v;
   }
 }
 let lastT = 0;
@@ -1118,9 +1121,9 @@ addEventListener('pointermove', e => {
   if (!ready || reduce || e.pointerType === 'touch') return;
   const x = e.clientX, y = e.clientY;
   if (last) {
-    const d = Math.hypot(x - last.x, y - last.y), steps = Math.min(24, Math.ceil(d / 10));
-    for (let i = 1; i <= steps; i++) splat(last.x + (x - last.x) * i / steps, last.y + (y - last.y) * i / steps, 0.34);
-  } else splat(x, y, 0.6);
+    const d = Math.hypot(x - last.x, y - last.y), steps = Math.min(60, Math.ceil(d / 4));
+    for (let i = 1; i <= steps; i++) splat(last.x + (x - last.x) * i / steps, last.y + (y - last.y) * i / steps, 0.16);
+  } else splat(x, y, 0.5);
   last = { x, y };
   if (!raf) raf = requestAnimationFrame(loop);
 }, { passive: true });

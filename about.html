@@ -1059,8 +1059,9 @@ function build() {
   let pix; try { pix = sx.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
   const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const nz = blurNoise(GW, GH, 1);
-  makeGrain(light, GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97]);
-  makeGrain(dark, GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.18 + d * 1.15) * smooth01((d - 0.06) / 0.12), [96, 89, 80]);
+  const textFade = innerWidth >= 810 ? (u => 1 - 0.92 * smooth01((u - 0.54) / 0.12)) : null;   // keep the text column almost clean
+  makeGrain(light, GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97], textFade);
+  makeGrain(dark, GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.18 + d * 1.15) * smooth01((d - 0.06) / 0.12), [96, 89, 80], textFade);
   // the grain shows only on the right of the split; the left stays colour until brushed
   splitDev = split * dpr;
   lctx.clearRect(0, 0, Math.floor(split), GH);
@@ -1138,7 +1139,7 @@ document.addEventListener('pointerleave', () => { last = null; });
 img.onload = build; img.src = PHOTO;
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
 
-/* ---------- Ink reveal: smeared blob -> crisp text, specks fill in ---------- */
+/* ---------- Text reveal: soft blur that sharpens into crisp text (no dots) ---------- */
 const svgNS = 'http://www.w3.org/2000/svg';
 const defs = document.createElementNS(svgNS, 'svg');
 defs.setAttribute('width', '0'); defs.setAttribute('height', '0'); defs.style.position = 'absolute';
@@ -1149,23 +1150,19 @@ function makeFilter() {
   const f = document.createElementNS(svgNS, 'filter');
   f.setAttribute('id', id); f.setAttribute('x', '-8%'); f.setAttribute('y', '-40%'); f.setAttribute('width', '116%'); f.setAttribute('height', '180%');
   f.innerHTML =
-    '<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed="' + (fid * 7) + '" result="n"/>' +
-    '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  22 0 0 0 -16" result="m"/>' +
     '<feGaussianBlur in="SourceGraphic" stdDeviation="6 1.5" result="b"/>' +
-    '<feComponentTransfer in="b" result="t"><feFuncA type="linear" slope="3" intercept="-0.4"/></feComponentTransfer>' +
-    '<feComposite in="t" in2="m" operator="in"/>';
+    '<feComponentTransfer in="b"><feFuncA type="linear" slope="1" intercept="0"/></feComponentTransfer>';
   defs.appendChild(f);
   return f;
 }
 function reveal(el, delay) {
   const smear = parseFloat(el.dataset.smear || '2.5');
   const f = makeFilter();
-  const blur = f.querySelector('feGaussianBlur'), fa = f.querySelector('feFuncA'), cm = f.querySelector('feColorMatrix');
+  const blur = f.querySelector('feGaussianBlur'), fa = f.querySelector('feFuncA');
   const set = p => {
     const q = 1 - p;
-    blur.setAttribute('stdDeviation', (smear * q).toFixed(2) + ' ' + (smear * 0.25 * q).toFixed(2));
-    fa.setAttribute('slope', (1 + 2.4 * q).toFixed(2)); fa.setAttribute('intercept', (-0.35 * q).toFixed(3));
-    cm.setAttribute('values', '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  22 0 0 0 ' + (-17.5 + p * 30).toFixed(2));
+    blur.setAttribute('stdDeviation', (smear * q).toFixed(2) + ' ' + (smear * 0.35 * q).toFixed(2));
+    fa.setAttribute('slope', p.toFixed(3));                  // fades in as it sharpens
   };
   set(0);
   el.style.filter = 'url(#' + f.id + ')';

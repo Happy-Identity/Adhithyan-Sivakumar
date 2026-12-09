@@ -691,6 +691,23 @@ a {
 .preview-note strong{color:var(--ink);font-weight:600}
 input[type=file]{display:none}
 .recorder[hidden]{display:none}
+/* custom cursor */
+.has-cur, .has-cur * { cursor: none; }
+.has-cur input, .has-cur textarea { cursor: text; }
+.cur { position: fixed; inset: 0 auto auto 0; pointer-events: none; z-index: 100; opacity: 0; transition: opacity .2s ease; }
+.cur.is-visible { opacity: 1; }
+.cur-cross, .cur-ring { position: fixed; left: 0; top: 0; will-change: transform; }
+.cur-cross::before, .cur-cross::after { content: ""; position: absolute; background: var(--ink); transition: background-color .2s ease, opacity .15s ease; }
+.cur-cross::before { left: -0.5px; top: -7px; width: 1px; height: 14px; }
+.cur-cross::after { top: -0.5px; left: -7px; width: 14px; height: 1px; }
+.cur-ring::before { content: ""; position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--red); transform: scale(.2); opacity: 0; transition: transform .35s cubic-bezier(.22,1,.36,1), opacity .25s ease, border-color .2s ease; }
+.cur.is-hot .cur-ring::before { transform: scale(1); opacity: 1; }
+.cur.is-hot.is-down .cur-ring::before { transform: scale(.75); }
+.cur.on-dark .cur-cross::before, .cur.on-dark .cur-cross::after { background: var(--button-text); }
+.cur.on-dark .cur-ring::before { border-color: var(--button-text); }
+.cur.is-text .cur-cross { opacity: 0; }
+@media (hover: none), (pointer: coarse) { .cur { display: none; } }
+
 </style>
 </head>
 <body>
@@ -866,35 +883,89 @@ if (!reduce) addEventListener('pointermove', e => {
   ptr.x = x; ptr.y = y; ptr.lx = x; ptr.ly = y;
 }, { passive: true });
 
-/* ---------- Message box speckle ---------- */
+/* ---------- Message box speckle: faint dots that darken in a small trail behind the cursor ---------- */
 const box = document.getElementById('message');
 const sc = document.getElementById('speckle'), sctx = sc.getContext('2d');
-let SWd = 0, SHd = 0, sdpr = 1, sx, sy, ss, halo = 0, target = 0, sraf = 0; const sp = { x: -999, y: -999 };
+const SP = { density: 0.012, radius: 58, strength: 0.68, fade: 0.7 };
+let sW = 0, sH = 0, sdpr = 1, sx, sy, sa, sfield, sFW = 0, sFH = 0, scell = 8, sraf = 0, slast = null;
 function sbuild() {
   const r = box.getBoundingClientRect(); sdpr = Math.min(2, devicePixelRatio || 1);
-  SWd = Math.max(1, Math.round(r.width * sdpr)); SHd = Math.max(1, Math.round(r.height * sdpr));
-  sc.width = SWd; sc.height = SHd;
-  const cnt = Math.round(r.width * r.height * 0.014 * 2.2);
-  sx = new Float32Array(cnt); sy = new Float32Array(cnt); ss = new Float32Array(cnt);
-  for (let i = 0; i < cnt; i++) { sx[i] = Math.random() * SWd; sy[i] = Math.random() * SHd; ss[i] = Math.random(); }
+  sW = Math.max(1, Math.round(r.width * sdpr)); sH = Math.max(1, Math.round(r.height * sdpr));
+  sc.width = sW; sc.height = sH;
+  const cnt = Math.round(r.width * r.height * SP.density);
+  sx = new Float32Array(cnt); sy = new Float32Array(cnt); sa = new Float32Array(cnt);
+  for (let i = 0; i < cnt; i++) { sx[i] = Math.random() * sW; sy[i] = Math.random() * sH; sa[i] = 0.07 + Math.random() * 0.12; }
+  scell = 8 * sdpr; sFW = Math.ceil(sW / scell); sFH = Math.ceil(sH / scell); sfield = new Float32Array(sFW * sFH);
   sdraw();
 }
-function sdraw() {
-  sctx.clearRect(0, 0, SWd, SHd);
-  const R = 130 * sdpr, cx = sp.x * sdpr, cy = sp.y * sdpr, size = Math.max(1, Math.round(1.1 * sdpr));
-  for (let i = 0; i < sx.length; i++) {
-    const dx = sx[i] - cx, dy = sy[i] - cy;
-    const near = halo > 0.001 ? Math.max(0, 1 - Math.sqrt(dx*dx + dy*dy) / R) : 0, rev = near * near * halo;
-    const a = ss[i] < 0.45 ? 0.16 * (0.5 + ss[i]) + rev * 0.38 : rev * 0.38 * ss[i];
-    if (a < 0.01) continue;
-    sctx.fillStyle = 'rgba(52,45,38,' + a.toFixed(3) + ')'; sctx.fillRect(sx[i] | 0, sy[i] | 0, size, size);
+function ssplat(x, y, amt) {
+  const R = SP.radius * sdpr, r2 = R * R / 2, cx = x * sdpr, cy = y * sdpr;
+  const x0 = Math.max(0, Math.floor((cx - R * 1.5) / scell)), x1 = Math.min(sFW - 1, Math.ceil((cx + R * 1.5) / scell));
+  const y0 = Math.max(0, Math.floor((cy - R * 1.5) / scell)), y1 = Math.min(sFH - 1, Math.ceil((cy + R * 1.5) / scell));
+  for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+    const dx = (gx + .5) * scell - cx, dy = (gy + .5) * scell - cy, i = gy * sFW + gx;
+    const v = sfield[i] + Math.exp(-(dx * dx + dy * dy) / r2) * amt; sfield[i] = v > 1 ? 1 : v;
   }
 }
-function stick() { halo += (target - halo) * 0.08; sdraw(); sraf = Math.abs(target - halo) > 0.002 ? requestAnimationFrame(stick) : 0; }
-const skick = () => { if (!sraf && !reduce) sraf = requestAnimationFrame(stick); };
-box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); sp.x = e.clientX - r.left; sp.y = e.clientY - r.top; target = 1; if (!sraf && !reduce) { sdraw(); skick(); } });
-box.addEventListener('pointerleave', () => { target = 0; skick(); });
+function sdraw() {
+  sctx.clearRect(0, 0, sW, sH);
+  const base = Math.max(1, Math.round(1.1 * sdpr));
+  for (let i = 0; i < sx.length; i++) {
+    const k = sfield[Math.min(sFH - 1, (sy[i] / scell) | 0) * sFW + Math.min(sFW - 1, (sx[i] / scell) | 0)];
+    const a = Math.min(0.85, sa[i] + k * SP.strength);
+    sctx.fillStyle = 'rgba(52,45,38,' + a.toFixed(3) + ')';
+    const z = k > 0.35 ? base + 1 : base;
+    sctx.fillRect(sx[i] | 0, sy[i] | 0, z, z);
+  }
+}
+function sloop() {
+  const decay = Math.pow(0.02, 1 / (SP.fade * 60));
+  let max = 0;
+  for (let i = 0; i < sfield.length; i++) { sfield[i] *= decay; if (sfield[i] > max) max = sfield[i]; }
+  sdraw();
+  sraf = max > 0.004 ? requestAnimationFrame(sloop) : 0;
+}
+box.addEventListener('pointermove', e => {
+  if (reduce) return;
+  const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (slast) {
+    const d = Math.hypot(x - slast.x, y - slast.y), steps = Math.min(12, Math.ceil(d / 10));
+    for (let i = 1; i <= steps; i++) ssplat(slast.x + (x - slast.x) * i / steps, slast.y + (y - slast.y) * i / steps, 0.22);
+  } else ssplat(x, y, 0.3);
+  slast = { x, y };
+  if (!sraf) sraf = requestAnimationFrame(sloop);
+});
+box.addEventListener('pointerleave', () => { slast = null; });
 new ResizeObserver(sbuild).observe(box);
+
+/* ---------- Custom cursor: the frame's ink "+" ; a red ring grows over anything clickable ---------- */
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cur = document.createElement('div'); cur.className = 'cur'; cur.setAttribute('aria-hidden', 'true');
+  cur.innerHTML = '<span class="cur-ring"></span><span class="cur-cross"></span>';
+  document.body.appendChild(cur); document.documentElement.classList.add('has-cur');
+  const ring = cur.firstChild, cross = cur.lastChild;
+  let mx = -100, my = -100, rx = -100, ry = -100, craf = 0;
+  const follow = () => {
+    rx += (mx - rx) * (reduce ? 1 : 0.22); ry += (my - ry) * (reduce ? 1 : 0.22);
+    ring.style.transform = 'translate(' + rx + 'px,' + ry + 'px)';
+    craf = Math.abs(mx - rx) + Math.abs(my - ry) > 0.2 ? requestAnimationFrame(follow) : 0;
+  };
+  addEventListener('pointermove', e => {
+    mx = e.clientX; my = e.clientY;
+    cross.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
+    const t = e.target;
+    const text = t.closest && t.closest('input, textarea');
+    const hot = t.closest && t.closest('a, button, label.field, [role=button]');
+    cur.classList.toggle('is-text', !!text);
+    cur.classList.toggle('is-hot', !!hot && !text);
+    cur.classList.toggle('on-dark', !!(t.closest && t.closest('.submit')));
+    cur.classList.add('is-visible');
+    if (!craf) craf = requestAnimationFrame(follow);
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => cur.classList.remove('is-visible'));
+  addEventListener('pointerdown', () => cur.classList.add('is-down'));
+  addEventListener('pointerup', () => cur.classList.remove('is-down'));
+}
 
 /* ---------- Voice / Video recording ---------- */
 const rec = document.getElementById('recorder');

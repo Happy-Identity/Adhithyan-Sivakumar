@@ -3,22 +3,10 @@
 import { useEffect, useRef } from "react"
 
 /**
- * Faint random paper speckle for the message box. Near the cursor the
- * speckle gathers and darkens slightly, then fades when the cursor leaves.
+ * Faint, even paper speckle for the message box. The dots within ~58px of the
+ * cursor darken in a short trail that fades back in about 0.7 s.
  */
-export default function SpeckleField({
-  color = "52, 45, 38",
-  density = 0.014,
-  baseAlpha = 0.16,
-  haloRadius = 130,
-  haloAlpha = 0.38,
-}: {
-  color?: string
-  density?: number
-  baseAlpha?: number
-  haloRadius?: number
-  haloAlpha?: number
-}) {
+export default function SpeckleField({ density = 0.012, radius = 58, strength = 0.68, fade = 0.7 }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -29,12 +17,9 @@ export default function SpeckleField({
     if (!ctx) return
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
 
-    let W = 0, H = 0, dpr = 1
-    let xs = new Float32Array(0), ys = new Float32Array(0), ss = new Float32Array(0)
-    let raf = 0
-    let halo = 0
-    let target = 0
-    const p = { x: -999, y: -999 }
+    let W = 0, H = 0, dpr = 1, FW = 0, FH = 0, cell = 8, raf = 0
+    let xs = new Float32Array(0), ys = new Float32Array(0), as = new Float32Array(0), field = new Float32Array(0)
+    let last: { x: number; y: number } | null = null
 
     function build() {
       const r = host!.getBoundingClientRect()
@@ -43,58 +28,68 @@ export default function SpeckleField({
       H = Math.max(1, Math.round(r.height * dpr))
       canvas!.width = W
       canvas!.height = H
-      const n = Math.round(r.width * r.height * density * 2.2)
-      xs = new Float32Array(n); ys = new Float32Array(n); ss = new Float32Array(n)
+      const n = Math.round(r.width * r.height * density)
+      xs = new Float32Array(n); ys = new Float32Array(n); as = new Float32Array(n)
       for (let i = 0; i < n; i++) {
         xs[i] = Math.random() * W
         ys[i] = Math.random() * H
-        ss[i] = Math.random()
+        as[i] = 0.07 + Math.random() * 0.12
       }
+      cell = 8 * dpr
+      FW = Math.ceil(W / cell)
+      FH = Math.ceil(H / cell)
+      field = new Float32Array(FW * FH)
       draw()
+    }
+
+    function splat(x: number, y: number, amt: number) {
+      const R = radius * dpr, r2 = (R * R) / 2, cx = x * dpr, cy = y * dpr
+      const x0 = Math.max(0, Math.floor((cx - R * 1.5) / cell)), x1 = Math.min(FW - 1, Math.ceil((cx + R * 1.5) / cell))
+      const y0 = Math.max(0, Math.floor((cy - R * 1.5) / cell)), y1 = Math.min(FH - 1, Math.ceil((cy + R * 1.5) / cell))
+      for (let gy = y0; gy <= y1; gy++) {
+        for (let gx = x0; gx <= x1; gx++) {
+          const dx = (gx + 0.5) * cell - cx, dy = (gy + 0.5) * cell - cy, i = gy * FW + gx
+          const v = field[i] + Math.exp(-(dx * dx + dy * dy) / r2) * amt
+          field[i] = v > 1 ? 1 : v
+        }
+      }
     }
 
     function draw() {
       ctx!.clearRect(0, 0, W, H)
-      const R = haloRadius * dpr
-      const cx = p.x * dpr, cy = p.y * dpr
-      const size = Math.max(1, Math.round(1.1 * dpr))
+      const base = Math.max(1, Math.round(1.1 * dpr))
       for (let i = 0; i < xs.length; i++) {
-        // the base layer uses only part of the dots; the halo reveals the rest
-        const dx = xs[i] - cx, dy = ys[i] - cy
-        const near = halo > 0.001 ? Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / R) : 0
-        const reveal = near * near * halo
-        const a = ss[i] < 0.45 ? baseAlpha * (0.5 + ss[i]) + reveal * haloAlpha : reveal * haloAlpha * ss[i]
-        if (a < 0.01) continue
-        ctx!.fillStyle = `rgba(${color}, ${a.toFixed(3)})`
-        ctx!.fillRect(xs[i] | 0, ys[i] | 0, size, size)
+        const k = field[Math.min(FH - 1, (ys[i] / cell) | 0) * FW + Math.min(FW - 1, (xs[i] / cell) | 0)]
+        const a = Math.min(0.85, as[i] + k * strength)
+        ctx!.fillStyle = `rgba(52,45,38,${a.toFixed(3)})`
+        const z = k > 0.35 ? base + 1 : base
+        ctx!.fillRect(xs[i] | 0, ys[i] | 0, z, z)
       }
     }
 
-    function tick() {
-      halo += (target - halo) * 0.08
+    function loop() {
+      const decay = Math.pow(0.02, 1 / (fade * 60))
+      let max = 0
+      for (let i = 0; i < field.length; i++) {
+        field[i] *= decay
+        if (field[i] > max) max = field[i]
+      }
       draw()
-      if (Math.abs(target - halo) > 0.002) raf = requestAnimationFrame(tick)
-      else raf = 0
-    }
-
-    function kick() {
-      if (!raf && !reduce) raf = requestAnimationFrame(tick)
+      raf = max > 0.004 ? requestAnimationFrame(loop) : 0
     }
 
     function onMove(e: PointerEvent) {
-      const r = host!.getBoundingClientRect()
-      p.x = e.clientX - r.left
-      p.y = e.clientY - r.top
-      target = 1
-      if (raf) return
       if (reduce) return
-      draw()
-      kick()
+      const r = host!.getBoundingClientRect()
+      const x = e.clientX - r.left, y = e.clientY - r.top
+      if (last) {
+        const d = Math.hypot(x - last.x, y - last.y), steps = Math.min(12, Math.ceil(d / 10))
+        for (let i = 1; i <= steps; i++) splat(last.x + ((x - last.x) * i) / steps, last.y + ((y - last.y) * i) / steps, 0.22)
+      } else splat(x, y, 0.3)
+      last = { x, y }
+      if (!raf) raf = requestAnimationFrame(loop)
     }
-    function onLeave() {
-      target = 0
-      kick()
-    }
+    const onLeave = () => { last = null }
 
     build()
     const ro = new ResizeObserver(build)
@@ -107,7 +102,7 @@ export default function SpeckleField({
       host.removeEventListener("pointermove", onMove)
       host.removeEventListener("pointerleave", onLeave)
     }
-  }, [color, density, baseAlpha, haloRadius, haloAlpha])
+  }, [density, radius, strength, fade])
 
   return <canvas ref={ref} aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} />
 }

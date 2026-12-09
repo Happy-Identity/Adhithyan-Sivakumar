@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import "@fontsource-variable/manrope"
 import "@fontsource-variable/outfit"
 import "./globals.css"
+import InkCursor from "@/components/InkCursor"
 
 export const metadata: Metadata = {
   title: "Contact — Adhithyan Sivakumar",
@@ -15,7 +16,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <InkCursor />
+      </body>
     </html>
   )
 }

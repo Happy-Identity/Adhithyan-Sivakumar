@@ -968,11 +968,13 @@ INDUSTRIES.forEach((name, i) => {
 const colorEl = document.getElementById('photoColor');
 colorEl.style.backgroundImage = 'url("' + PHOTO + '")';
 const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
-// the grain "boils": a few pre-made grain frames, each with fresh noise, swapped ~11 times a second
-const GRAIN_FRAMES = 5, SHIMMER_MS = 90;
+// the grain drifts: dots slowly melt into new shapes, as in the reference. Keyframes of grain whose noise
+// turns smoothly through noise-space (a·cosθ + b·sinθ), cross-faded continuously, so nothing ever jumps.
+const GRAIN_FRAMES = 16, STEP = 0.24;   // seconds per keyframe → one slow loop every ~3.8 s
 const LF = Array.from({ length: GRAIN_FRAMES }, () => document.createElement('canvas'));   // light grain, right side only
 const DF = Array.from({ length: GRAIN_FRAMES }, () => document.createElement('canvas'));   // darker grain for the brush
-let light = LF[0], dark = DF[0], frameIdx = 0;
+const curL = document.createElement('canvas'), curD = document.createElement('canvas');   // the blended grain on screen now
+let light = LF[0], dark = DF[0], grainCount = 1, buildId = 0;
 const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
 const mask = document.createElement('canvas'), mctx = mask.getContext('2d');
 const img = new Image(); img.crossOrigin = 'anonymous';
@@ -1046,7 +1048,7 @@ function build() {
   W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
   const GW = Math.round(innerWidth), GH = Math.round(innerHeight);   // grain at screen-pixel scale
   for (const c of [cv, tmp]) { c.width = W; c.height = H; }
-  for (const c of [...LF, ...DF]) { c.width = GW; c.height = GH; }
+  for (const c of [...LF, ...DF, curL, curD]) { c.width = GW; c.height = GH; }
   // scale to cover with some zoom, face centre on the split, eyes at EYES_AT
   const vw = innerWidth, vh = innerHeight, split = splitX() || vw * 0.5;
   const sc = Math.max(vw / img.naturalWidth, vh / img.naturalHeight) * ZOOM;
@@ -1062,16 +1064,23 @@ function build() {
   let pix; try { pix = sx.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
   const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const textFade = innerWidth >= 810 ? (u => 1 - 0.92 * smooth01((u - 0.54) / 0.12)) : null;   // keep the text column almost clean
-  const nFrames = reduce ? 1 : GRAIN_FRAMES;
-  for (let f = 0; f < nFrames; f++) {
-    const nz = blurNoise(GW, GH, 1);   // fresh noise per frame: same face, dots in new places
+  const na = blurNoise(GW, GH, 1), nb = blurNoise(GW, GH, 1), nz = new Float32Array(na.length);
+  const splitPx = Math.floor(split), myBuild = ++buildId;
+  const makeFrame = f => {
+    const th = 2 * Math.PI * f / GRAIN_FRAMES, c = Math.cos(th), s = Math.sin(th);
+    for (let i = 0; i < nz.length; i++) nz[i] = 0.5 + (na[i] - 0.5) * c + (nb[i] - 0.5) * s;
     makeGrain(LF[f], GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97], textFade);
     makeGrain(DF[f], GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.18 + d * 1.15) * smooth01((d - 0.06) / 0.12), [96, 89, 80], textFade);
+    LF[f].getContext('2d').clearRect(0, 0, splitPx, GH);
+  };
+  makeFrame(0); grainCount = 1; light = LF[0]; dark = DF[0];
+  if (!reduce) {   // the remaining keyframes are made in the background, one per tick, so the page never stalls
+    let f = 1;
+    const next = () => { if (myBuild !== buildId) return; makeFrame(f); if (++f < GRAIN_FRAMES) setTimeout(next, 16); else grainCount = GRAIN_FRAMES; };
+    setTimeout(next, 400);
   }
-  grainCount = nFrames; frameIdx = 0; light = LF[0]; dark = DF[0];
   // the grain shows only on the right of the split; the left stays colour until brushed
   splitDev = split * dpr;
-  for (let f = 0; f < nFrames; f++) LF[f].getContext('2d').clearRect(0, 0, Math.floor(split), GH);
   cell = 3 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell);
   field = new Float32Array(FW * FH); dfield = new Float32Array(FW * FH); noise = new Float32Array(FW * FH);
   for (let i = 0; i < noise.length; i++) noise[i] = Math.random();
@@ -1146,13 +1155,23 @@ addEventListener('pointermove', e => {
   if (!raf) raf = requestAnimationFrame(loop);
 }, { passive: true });
 document.addEventListener('pointerleave', () => { last = null; });
-let grainCount = 1;
-setInterval(() => {   // shimmer: step to the next grain frame (paused when the tab is hidden, the hero is off screen, or motion is reduced)
-  if (!ready || reduce || grainCount < 2 || document.hidden || scrollY > innerHeight * 1.2) return;
-  frameIdx = (frameIdx + 1 + Math.floor(Math.random() * (grainCount - 1))) % grainCount;
-  light = LF[frameIdx]; dark = DF[frameIdx];
-  if (!raf) render();
-}, SHIMMER_MS);
+(function drift() {   // continuous cross-fade between neighbouring keyframes (~30 fps; paused when hidden, scrolled away or reduced motion)
+  let lastDraw = 0;
+  const lc = curL.getContext('2d'), dc = curD.getContext('2d');
+  const tick = now => {
+    requestAnimationFrame(tick);
+    if (!ready || reduce || grainCount < GRAIN_FRAMES || document.hidden || scrollY > innerHeight * 1.2 || now - lastDraw < 32) return;
+    lastDraw = now;
+    const ph = (now / 1000 / STEP) % GRAIN_FRAMES, i = Math.floor(ph), j = (i + 1) % GRAIN_FRAMES, t = ph - i;
+    for (const [c, F] of [[lc, LF], [dc, DF]]) {
+      c.globalAlpha = 1; c.drawImage(F[i], 0, 0);
+      c.globalAlpha = t; c.drawImage(F[j], 0, 0);
+    }
+    light = curL; dark = curD;
+    if (!raf) render();
+  };
+  requestAnimationFrame(tick);
+})();
 img.onload = build; img.src = PHOTO;
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
 

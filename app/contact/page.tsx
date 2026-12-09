@@ -51,7 +51,7 @@ export default function ContactPage() {
 
         <div className="framed portrait">
           <div className="portrait-inner">
-            <StippleImage src={SITE.portrait} alt={`Portrait of ${SITE.name}`} />
+            <StippleImage src={SITE.portrait} alt={`Portrait of ${SITE.name}`} zoom={1} focusY={50} contrast={1.05} brightness={0.85} density={0.24} />
           </div>
           <Crosses />
         </div>

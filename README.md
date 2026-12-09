@@ -47,7 +47,7 @@ const SITE = {
 }
 ```
 
-- **Portrait:** replace `public/portrait.jpg` with your own photo. A front-facing photo on a plain, light background works best. The current file is only a drawn placeholder. To reframe it, set `zoom`, `focusY` or `offsetY` on `<StippleImage …/>` in the same file. `inkStrength`, `inkRadius`, `inkFade`, `shimmer` and `density` tune the effect.
+- **Portrait:** `public/portrait.jpg` (and `adhi-eyes.jpg` for the static page) is a band cropped around Adhi's eyes, from the eyebrows to the nose. The About page uses the full photo, `adhi.jpg`. To reframe it, set `zoom`, `focusY` or `offsetY` on `<StippleImage …/>` in the same file. `inkStrength`, `inkRadius`, `inkFade`, `shimmer` and `density` tune the effect.
 - **Reply-to examples:** edit `REPLY_EXAMPLES` in `components/ContactForm.tsx`.
 - **Colours and fonts:** edit the variables at the top of `app/globals.css`.
 

@@ -817,8 +817,7 @@ body:not(.about) { padding-top: 48px; }
         const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
         const din = R - (Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0));
         // how much the nearest edge is a top/bottom edge (1) or a side edge (0)
-        let wy;
-        if (qx > 0 && qy > 0) wy = qy / (qx + qy); else wy = qy > qx ? 1 : 0;
+        const wy = 1 / (1 + Math.exp(-(qy - qx) / (14 * s)));   // smooth blend, no seam at the corners
         const A = A_SIDE + (A_TOP - A_SIDE) * wy, T = T_SIDE + (T_TOP - T_SIDE) * wy;
         const edge = din >= 0 ? A * Math.exp(-din / T) : A + (1 - A) * Math.min(1, -din / SOFT);
         const dx = Math.min(x, vw - x), dy = Math.min(y, vh - y);

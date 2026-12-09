@@ -1010,11 +1010,38 @@ let rt; const pro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout
 const pio = new IntersectionObserver(e => { visible = e[0] ? e[0].isIntersecting : true; }); pio.observe(pwrap);
 if (!reduce) addEventListener('pointermove', e => {
   if (!ready) return;
-  const r = pwrap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const r = pwrap.getBoundingClientRect();
+  // the dots are drifted and scaled by the 3D tilt, so brush where the cursor lands on them
+  const x = r.width / 2 + (e.clientX - r.left - r.width / 2 - ptilt.x) / ptilt.s;
+  const y = r.height / 2 + (e.clientY - r.top - r.height / 2 - ptilt.y) / ptilt.s;
   if (ptr.lx !== null) ptr.energy = Math.min(1.5, ptr.energy + Math.hypot(x - ptr.lx, y - ptr.ly) / 60);
   ptr.x = x; ptr.y = y; ptr.lx = x; ptr.ly = y;
   if (!sraf2 && visible) sraf2 = requestAnimationFrame(stripLoop);
 }, { passive: true });
+
+/* ---------- Portrait 3D drift: the dots tilt gently against the mouse inside the frame, like the About page ---------- */
+const ptilt = { x: 0, y: 0, s: 1.06 };
+(function () {
+  const el = document.getElementById('stipple');
+  el.style.transformOrigin = '50% 50%'; el.style.transform = `scale(${ptilt.s})`; el.style.willChange = 'transform';
+  if (reduce || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  let tx = 0, ty = 0, cx = 0, cy = 0, run = 0;
+  const apply = () => {
+    const X = -cx * 9, Y = -cy * 7;
+    ptilt.x = X; ptilt.y = Y;
+    el.style.transform = `perspective(900px) translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) rotateX(${(cy * 3).toFixed(3)}deg) rotateY(${(-cx * 2.2).toFixed(3)}deg) rotateZ(${(cx * 0.3).toFixed(3)}deg) scale(${ptilt.s})`;
+  };
+  const step = () => {
+    cx += (tx - cx) * 0.055; cy += (ty - cy) * 0.055; apply();
+    run = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.0004 ? requestAnimationFrame(step) : 0;
+  };
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    tx = Math.max(-1, Math.min(1, e.clientX / innerWidth * 2 - 1));
+    ty = Math.max(-1, Math.min(1, e.clientY / innerHeight * 2 - 1));
+    if (!run) run = requestAnimationFrame(step);
+  }, { passive: true });
+})();
 
 /* ---------- Message box speckle: faint dots that darken in a small trail behind the cursor ---------- */
 const box = document.getElementById('message');

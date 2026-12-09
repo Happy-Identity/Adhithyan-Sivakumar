@@ -168,13 +168,11 @@ a {
 .cross.bl { left: -7px; bottom: -7px; }
 .cross.br { right: -7px; bottom: -7px; }
 
-/* clicking into the message box: the corner crosses ease outward, away from the box, and come back on blur */
-.cross { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
-.message:focus-within .cross.tl { transform: translate(-7px, -7px); }
-.message:focus-within .cross.tr { transform: translate(7px, -7px); }
-.message:focus-within .cross.bl { transform: translate(-7px, 7px); }
-.message:focus-within .cross.br { transform: translate(7px, 7px); }
-@media (prefers-reduced-motion: reduce) { .cross { transition: none; } }
+/* message box: the crosses sit ~6px out from each corner, diagonally, and stay put (measured from the reference) */
+.message > .cross.tl { transform: translate(-6px, -6px); }
+.message > .cross.tr { transform: translate(6px, -6px); }
+.message > .cross.bl { transform: translate(-6px, 6px); }
+.message > .cross.br { transform: translate(6px, 6px); }
 
 .portrait {
   height: 240px;

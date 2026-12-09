@@ -1084,7 +1084,7 @@ function render() {
     const i = gy * FW + gx;
     let a;
     if ((gx + 0.5) * cell < splitDev) { const f = field[i]; if (f < 0.01) continue; a = f > 0.42 + (noise[i] - 0.5) * 0.3 ? 1 : 0; }   // colour side: ribbon with torn, ragged edges
-    else { const f = dfield[i]; if (f < 0.01) continue; a = Math.min(1, f * 1.4); }                                             // dotted side: soft dark patch
+    else { const f = field[i]; if (f < 0.05) continue; a = smooth01((f - 0.12) / 0.3); if (!a) continue; }                    // dotted side: the same ribbon as darker grain, softer edges
     if (a) { m[i * 4 + 3] = a * 255; any = true; }
   }
   if (!any) return;
@@ -1092,9 +1092,12 @@ function render() {
   tctx.globalCompositeOperation = 'copy';
   tctx.imageSmoothingEnabled = true; tctx.drawImage(dark, 0, 0, W, H);
   tctx.globalCompositeOperation = 'destination-in';
-  tctx.imageSmoothingEnabled = false;
+  tctx.imageSmoothingEnabled = true;
   tctx.drawImage(mask, 0, 0, FW * cell, FH * cell);
   ctx.drawImage(tmp, 0, 0);
+  // dotted side: lay the dark grain a second time so the band reads clearly darker than the paper grain
+  ctx.save(); ctx.beginPath(); ctx.rect(splitDev, 0, W - splitDev, H); ctx.clip();
+  ctx.globalAlpha = 0.85; ctx.drawImage(tmp, 0, 0); ctx.restore();
 }
 function splatInto(fld, x, y, amt, radius, cap) {
   const R = radius * dpr, r2 = R * R / 2, cx = x * dpr, cy = y * dpr;

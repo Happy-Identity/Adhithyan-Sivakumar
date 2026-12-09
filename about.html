@@ -961,25 +961,50 @@ INDUSTRIES.forEach((name, i) => {
   ind.append(item, document.createTextNode(' '));
 });
 
-/* ---------- Split portrait: colour left, ink dots right; cursor paints dots over the colour ---------- */
+/* ---------- Split portrait ----------
+   Colour photo on the left, the same face as fine ink grain on the right.
+   The cursor paints a thick band of dark grain over the colour side that erodes away,
+   and darkens the grain on the dotted side in a soft trailing patch. */
 const colorEl = document.getElementById('photoColor');
 colorEl.style.backgroundImage = 'url("' + PHOTO + '")';
 const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
-const dots = document.createElement('canvas'), dctx = dots.getContext('2d');
+const light = document.createElement('canvas'), lctx = light.getContext('2d');   // grain, right side only
+const dark = document.createElement('canvas'), dkctx = dark.getContext('2d');    // darker grain for the brush
+const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
 const mask = document.createElement('canvas'), mctx = mask.getContext('2d');
 const img = new Image(); img.crossOrigin = 'anonymous';
-let W = 0, H = 0, dpr = 1, field, FW = 0, FH = 0, cell = 8, noise, raf = 0, ready = false, last = null;
+const BRUSH = 88;            // brush radius in px
+const HOLD = 1.1, FADE = 2.2; // seconds a stroke stays solid, then seconds to erode away
+let W = 0, H = 0, dpr = 1, field, noise, FW = 0, FH = 0, cell = 6, raf = 0, ready = false, last = null, splitDev = 0;
 function splitX() {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--split').trim();
   if (v.endsWith('vw')) return innerWidth * parseFloat(v) / 100;
   return parseFloat(v) || 0;
 }
+function grain(target, pix, SW, SH, tone, ink) {
+  const t = target.getContext('2d');
+  const out = t.createImageData(W, H), o32 = new Uint32Array(out.data.buffer);
+  const paper = (255 << 24) | (178 << 16) | (204 << 8) | 216;            // #d8ccb2
+  const inkPx = (255 << 24) | (ink[2] << 16) | (ink[1] << 8) | ink[0];
+  for (let y = 0; y < H; y++) {
+    const row = Math.min(SH - 1, y >> 1) * SW;
+    for (let x = 0; x < W; x++) {
+      const p = (row + Math.min(SW - 1, x >> 1)) * 4;
+      const a = pix[p + 3] / 255;
+      let l = (0.299 * pix[p] + 0.587 * pix[p + 1] + 0.114 * pix[p + 2]) / 255;
+      l = l * a + (1 - a);                                               // transparent = paper
+      const k = tone(1 - l);
+      o32[y * W + x] = Math.random() < k ? inkPx : paper;
+    }
+  }
+  t.putImageData(out, 0, 0);
+}
 function build() {
   if (!img.naturalWidth) return;
   dpr = Math.min(1.5, devicePixelRatio || 1);
   W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
-  cv.width = W; cv.height = H; dots.width = W; dots.height = H;
-  // scale to cover with some zoom, then put the face centre on the split and the eyes at EYES_AT
+  for (const c of [cv, light, dark, tmp]) { c.width = W; c.height = H; }
+  // scale to cover with some zoom, face centre on the split, eyes at EYES_AT
   const vw = innerWidth, vh = innerHeight, split = splitX() || vw * 0.5;
   const sc = Math.max(vw / img.naturalWidth, vh / img.naturalHeight) * ZOOM;
   const cw = img.naturalWidth * sc, ch = img.naturalHeight * sc;
@@ -987,31 +1012,18 @@ function build() {
   cx = Math.min(0, Math.max(vw - cw, cx)); cy = Math.min(0, Math.max(vh - ch, cy));
   colorEl.style.backgroundSize = cw + 'px ' + ch + 'px';
   colorEl.style.backgroundPosition = cx + 'px ' + cy + 'px';
-  const dw = cw * dpr, dh = ch * dpr, dx = cx * dpr, dy = cy * dpr;
-  const sm = document.createElement('canvas'); const SW = Math.ceil(W / 2), SH = Math.ceil(H / 2);
-  sm.width = SW; sm.height = SH; const sx = sm.getContext('2d', { willReadFrequently: true });
-  sx.drawImage(img, dx / 2, dy / 2, dw / 2, dh / 2);
+  const SW = Math.ceil(W / 2), SH = Math.ceil(H / 2);
+  const sm = document.createElement('canvas'); sm.width = SW; sm.height = SH;
+  const sx = sm.getContext('2d', { willReadFrequently: true });
+  sx.drawImage(img, cx * dpr / 2, cy * dpr / 2, cw * dpr / 2, ch * dpr / 2);
   let pix; try { pix = sx.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
-  // paper + dots
-  const out = dctx.createImageData(W, H), o32 = new Uint32Array(out.data.buffer);
-  const paper = (178 << 16) | (204 << 8) | 216 | (255 << 24);   // #d8ccb2 (ABGR)
-  o32.fill(paper);
-  const n = Math.round((W / dpr) * (H / dpr) * 0.34);
-  for (let i = 0; i < n; i++) {
-    const x = (Math.random() * W) | 0, y = (Math.random() * H) | 0;
-    const p = (Math.min(SH - 1, y >> 1) * SW + Math.min(SW - 1, x >> 1)) * 4;
-    let l = (0.299 * pix[p] + 0.587 * pix[p + 1] + 0.114 * pix[p + 2]) / 255;
-    l = Math.min(1, Math.max(0, (l - 0.5) * 1.15 + 0.44));
-    const d = 1 - l;
-    if (Math.random() > Math.pow(d, 1.5) * 1.5 + 0.004) continue;
-    const a = 0.35 + 0.55 * d;
-    const idx = y * W + x, base = o32[idx];
-    const r = base & 255, g = (base >> 8) & 255, b = (base >> 16) & 255;
-    const nr = r + (98 - r) * a, ng = g + (90 - g) * a, nb = b + (82 - b) * a;
-    o32[idx] = (255 << 24) | ((nb | 0) << 16) | ((ng | 0) << 8) | (nr | 0);
-  }
-  dctx.putImageData(out, 0, 0);
-  cell = 4 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell);
+  const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  grain(light, pix, SW, SH, d => c01((d - 0.04) * 1.15) * 0.82, [96, 88, 80]);
+  grain(dark, pix, SW, SH, d => c01(0.14 + d * 1.0), [78, 72, 66]);
+  // the grain shows only on the right of the split; the left stays colour until brushed
+  splitDev = split * dpr;
+  lctx.clearRect(0, 0, Math.floor(splitDev), H);
+  cell = 6 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell);
   field = new Float32Array(FW * FH); noise = new Float32Array(FW * FH);
   for (let i = 0; i < noise.length; i++) noise[i] = Math.random();
   mask.width = FW; mask.height = FH;
@@ -1019,46 +1031,56 @@ function build() {
 }
 function render() {
   if (!ready) return;
-  const sp = splitX() * dpr;
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(light, 0, 0);
+  let any = false;
   const md = mctx.createImageData(FW, FH), m = md.data;
   for (let gy = 0; gy < FH; gy++) for (let gx = 0; gx < FW; gx++) {
-    const i = gy * FW + gx;
-    const on = (gx + 0.5) * cell >= sp || field[i] > 0.3 + noise[i] * 0.3;
-    m[i * 4 + 3] = on ? 255 : 0;
+    const i = gy * FW + gx, f = field[i];
+    if (f < 0.01) continue;
+    let a;
+    if ((gx + 0.5) * cell < splitDev) a = f > 0.32 + noise[i] * 0.42 ? 1 : 0;   // colour side: solid band with an eroding, ragged edge
+    else a = Math.min(1, f * 0.9);                                              // dotted side: soft darkening
+    if (a) { m[i * 4 + 3] = a * 255; any = true; }
   }
+  if (!any) return;
   mctx.putImageData(md, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.drawImage(dots, 0, 0);
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(mask, 0, 0, FW * cell, FH * cell);
-  ctx.globalCompositeOperation = 'source-over';
+  tctx.globalCompositeOperation = 'copy';
+  tctx.drawImage(dark, 0, 0);
+  tctx.globalCompositeOperation = 'destination-in';
+  tctx.imageSmoothingEnabled = true;
+  tctx.drawImage(mask, 0, 0, FW * cell, FH * cell);
+  ctx.drawImage(tmp, 0, 0);
 }
 function splat(x, y, amt) {
-  const R = 46 * dpr, r2 = R * R, cx = x * dpr, cy = y * dpr;
-  const x0 = Math.max(0, Math.floor((cx - R * 1.6) / cell)), x1 = Math.min(FW - 1, Math.ceil((cx + R * 1.6) / cell));
-  const y0 = Math.max(0, Math.floor((cy - R * 1.6) / cell)), y1 = Math.min(FH - 1, Math.ceil((cy + R * 1.6) / cell));
+  const R = BRUSH * dpr, r2 = R * R / 2, cx = x * dpr, cy = y * dpr;
+  const x0 = Math.max(0, Math.floor((cx - R * 1.4) / cell)), x1 = Math.min(FW - 1, Math.ceil((cx + R * 1.4) / cell));
+  const y0 = Math.max(0, Math.floor((cy - R * 1.4) / cell)), y1 = Math.min(FH - 1, Math.ceil((cy + R * 1.4) / cell));
   for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
     const dx = (gx + .5) * cell - cx, dy = (gy + .5) * cell - cy, i = gy * FW + gx;
-    const v = field[i] + Math.exp(-(dx * dx + dy * dy) / r2) * amt; field[i] = v > 1.4 ? 1.4 : v;
+    const v = field[i] + Math.exp(-(dx * dx + dy * dy) / r2) * amt; field[i] = v > 2 ? 2 : v;
   }
 }
-function loop() {
-  const decay = Math.pow(0.05, 1 / (3.2 * 60));
+let lastT = 0;
+function loop(t) {
+  const dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 1 / 60; lastT = t;
+  // strokes hold at full strength for a moment, then erode
+  const k = Math.pow(0.12, dt / FADE);
   let max = 0;
-  for (let i = 0; i < field.length; i++) { field[i] *= decay; if (field[i] > max) max = field[i]; }
+  for (let i = 0; i < field.length; i++) {
+    let f = field[i];
+    if (f > 0) { f = f > 1.6 ? f - dt * (0.4 / HOLD) : f * k; if (f < 0.005) f = 0; field[i] = f; if (f > max) max = f; }
+  }
   render();
-  raf = max > 0.25 ? requestAnimationFrame(loop) : (render(), 0);
+  if (max > 0.005) raf = requestAnimationFrame(loop); else { raf = 0; lastT = 0; render(); }
 }
 addEventListener('pointermove', e => {
   if (!ready || reduce || e.pointerType === 'touch') return;
   const x = e.clientX, y = e.clientY;
-  if (x > splitX() + 60) { last = null; return; }
   if (last) {
-    const d = Math.hypot(x - last.x, y - last.y), steps = Math.min(16, Math.ceil(d / 8));
-    for (let i = 1; i <= steps; i++) splat(last.x + (x - last.x) * i / steps, last.y + (y - last.y) * i / steps, 0.32);
-  } else splat(x, y, 0.5);
+    const d = Math.hypot(x - last.x, y - last.y), steps = Math.min(24, Math.ceil(d / 10));
+    for (let i = 1; i <= steps; i++) splat(last.x + (x - last.x) * i / steps, last.y + (y - last.y) * i / steps, 0.34);
+  } else splat(x, y, 0.6);
   last = { x, y };
   if (!raf) raf = requestAnimationFrame(loop);
 }, { passive: true });

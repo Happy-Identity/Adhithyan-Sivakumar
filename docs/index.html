@@ -1025,24 +1025,39 @@ if (!reduce) addEventListener('pointermove', e => {
   if (!sraf2 && visible) sraf2 = requestAnimationFrame(stripLoop);
 }, { passive: true });
 
-/* ---------- Portrait 3D drift: the dots tilt gently against the mouse inside the frame, like the About page ---------- */
-const ptilt = { x: 0, y: 0, s: 1.06 };
+/* ---------- Portrait 3D drift: the dots tilt gently against the mouse inside the frame, like the About page.
+   The dots are enlarged just enough that the tilt never uncovers an edge; on narrow screens they stay still. ---------- */
+const ptilt = { x: 0, y: 0, s: 1 };
 (function () {
   const el = document.getElementById('stipple');
-  el.style.transformOrigin = '50% 50%'; el.style.transform = `scale(${ptilt.s})`; el.style.willChange = 'transform';
-  if (reduce || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  let tx = 0, ty = 0, cx = 0, cy = 0, run = 0;
+  el.style.transformOrigin = '50% 50%'; el.style.willChange = 'transform';
+  const canTilt = !reduce && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const AX = 9, AY = 7, RX = 3, RY = 2.2, RZ = 0.3;   // drift (px) and tilt (deg) at full mouse offset
+  let on = false, tx = 0, ty = 0, cx = 0, cy = 0, run = 0;
+  const size = () => {
+    const w = pwrap.clientWidth, h = pwrap.clientHeight;
+    on = canTilt && w >= 600;
+    if (!on) { cx = cy = tx = ty = 0; ptilt.x = ptilt.y = 0; ptilt.s = 1; el.style.transform = 'none'; return; }
+    const rad = Math.PI / 180, edgeZ = (w / 2) * Math.sin(RY * rad);           // how far the near edge comes forward
+    const persp = 1 + edgeZ / (900 - edgeZ);                                     // its perspective growth
+    const needX = AX + (w / 2) * (persp - 1) + 2;
+    const needY = AY + (w / 2) * Math.sin(RZ * rad) + (h / 2) * (persp - 1) + (h / 2) * (1 - Math.cos(RX * rad)) + 2;
+    ptilt.s = 1 + Math.max(2 * needX / w, 2 * needY / h);
+    apply();
+  };
   const apply = () => {
-    const X = -cx * 9, Y = -cy * 7;
+    if (!on) return;
+    const X = -cx * AX, Y = -cy * AY;
     ptilt.x = X; ptilt.y = Y;
-    el.style.transform = `perspective(900px) translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) rotateX(${(cy * 3).toFixed(3)}deg) rotateY(${(-cx * 2.2).toFixed(3)}deg) rotateZ(${(cx * 0.3).toFixed(3)}deg) scale(${ptilt.s})`;
+    el.style.transform = `perspective(900px) translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) rotateX(${(cy * RX).toFixed(3)}deg) rotateY(${(-cx * RY).toFixed(3)}deg) rotateZ(${(cx * RZ).toFixed(3)}deg) scale(${ptilt.s.toFixed(4)})`;
   };
   const step = () => {
     cx += (tx - cx) * 0.055; cy += (ty - cy) * 0.055; apply();
-    run = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.0004 ? requestAnimationFrame(step) : 0;
+    run = on && Math.abs(tx - cx) + Math.abs(ty - cy) > 0.0004 ? requestAnimationFrame(step) : 0;
   };
-  addEventListener('pointermove', e => {
-    if (e.pointerType === 'touch') return;
+  new ResizeObserver(size).observe(pwrap); size();
+  if (canTilt) addEventListener('pointermove', e => {
+    if (!on || e.pointerType === 'touch') return;
     tx = Math.max(-1, Math.min(1, e.clientX / innerWidth * 2 - 1));
     ty = Math.max(-1, Math.min(1, e.clientY / innerHeight * 2 - 1));
     if (!run) run = requestAnimationFrame(step);

@@ -863,36 +863,37 @@ body.about { background: var(--paper); }
   :root { --split: 0px; }
   .stage-tilt { transform: none !important; }
   .stage-color { z-index: 1; }   /* colour sits over the dots until it is wiped away */
-  .stage canvas { opacity: 0.5; }
+  .stage canvas { opacity: 0.34; }
   .stage-color {
     clip-path: none; opacity: var(--color-o, 1);
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--hb, 100vh) - 110px), transparent var(--hb, 100vh));
             mask-image: linear-gradient(to bottom, #000 calc(var(--hb, 100vh) - 110px), transparent var(--hb, 100vh));
   }
-  .about .topbar { flex-direction: row; padding: 16px 14px 0; font-size: 12px; white-space: nowrap; gap: 10px; }
+  .about .topbar { flex-direction: row; padding: 14px 16px 0; font-size: 10.5px; white-space: nowrap; gap: 10px; }
   .about .topbar nav { gap: 4px; }
-  .about .topbar > a:first-child, .about .topbar nav a[aria-current="page"] { color: var(--ink); }
-  .about .topbar nav a { color: var(--ink-muted); }
+  .about .topbar > a:first-child, .about .topbar nav a[aria-current="page"] { color: #f6ebd3; }
+  .about .topbar nav a { color: rgba(246, 235, 211, 0.72); }
   .col, .hero p { margin-left: 14px; width: calc(100vw - 28px); }
   .hero { min-height: 100svh; padding: 90px 14px 28px; justify-content: flex-end; }
   .hero h1 { font-size: 37px; line-height: 0.98; text-align: right; margin: 0 2px 14px 0; }
   .hero p { margin-left: 0; width: auto; }
   .lede { font-size: 12px; line-height: 1.27; letter-spacing: -0.01em; color: #221d19; text-shadow: 0 0 6px rgba(226, 214, 190, 0.85), 0 0 14px rgba(226, 214, 190, 0.6); }
   .sec { padding-top: 90px; }
-  .sec-head { font-size: 12px; margin-bottom: 26px; }
+  .sec-head { font-size: 13px; font-weight: 400; color: var(--ink-muted); margin-bottom: 30px; }
   .figure { font-size: 42px; }
   .numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 40px; }
   .num:nth-child(1) { grid-column: 2 / span 2; }
   .num:nth-child(2) { grid-column: 1 / span 2; }
   .num:nth-child(3) { grid-column: 3; }
   .num .body-s { font-size: 11.5px; margin-top: 6px; }
-  .body-s { font-size: 12px; line-height: 1.3; }
-  .grid2 { grid-template-columns: 1fr; gap: 34px; }
-  .grid2 h3 { font-size: 24px; margin-bottom: 8px; }
+  .body-s { font-size: 13px; line-height: 1.48; font-weight: 400; }
+  .grid2 { grid-template-columns: 1fr; gap: 44px; }
+  .grid2 h3 { font-size: 19.5px; margin: 6px 0 10px; }
+  .grid2 .body-s, .vals .body-s { max-width: 238px; }
   .industries { font-size: 20px; }
   .vals { gap: 34px; }
   .vals h3 { font-size: 26px; margin-bottom: 8px; }
-  .vals .body-s { font-size: 12px; }
+  .vals .body-s { font-size: 13px; }
   .cta { padding: 110px 0 70px; }
   .cta h2 { font-size: 26px; margin-bottom: 22px; }
   .btn { height: 44px; font-size: 13px; }
@@ -1433,11 +1434,11 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     c.width = W; c.height = H;
     const phone = vw < 810;
     const s = Math.max(0.5, Math.min(1, vw / 1920));
-    const R = (phone ? 30 : 40) * s;                 // screen corner radius
+    const R = phone ? 5 : 40 * s;                    // screen corner radius (phone: nearly square, measured from the reference)
     const SOFT = 2.2;                                // just enough to anti-alias the curve
-    const BOW_TOP = 9 * s, BOW_SIDE = 5 * s;         // CRT curvature: edges pull in toward the corners
-    const A_SIDE = 0.33, T_SIDE = 8 * s;             // side edges: strength, falloff
-    const A_TOP = phone ? 0.85 : 0.5, T_TOP = (phone ? 40 : 13) * s;  // top/bottom edges
+    const BOW_TOP = (phone ? 4 : 9) * s, BOW_SIDE = (phone ? 2 : 5) * s;   // CRT curvature: edges pull in toward the corners
+    const A_SIDE = phone ? 0.5 : 0.33, T_SIDE = phone ? 4 : 8 * s;   // side edges: strength, falloff
+    const A_TOP = phone ? 0.97 : 0.5, T_TOP = phone ? 28 : 13 * s;    // top/bottom edges (phone: deep fade, as on the reference)
     const CR = 150 * s;                              // corner shading reach
     const hw = vw / 2, hh = vh / 2;
     const img = ctx.createImageData(W, H), d = img.data;
@@ -1452,9 +1453,16 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
         // how much the nearest edge is a top/bottom edge (1) or a side edge (0)
         const wy = 1 / (1 + Math.exp(-(qy - qx) / (14 * s)));   // smooth blend, no seam at the corners
         const A = A_SIDE + (A_TOP - A_SIDE) * wy, T = T_SIDE + (T_TOP - T_SIDE) * wy;
-        const edge = din >= 0 ? A * Math.exp(-din / T) : A + (1 - A) * Math.min(1, -din / SOFT);
+        let edge;
+        if (phone) {   // phone: side and top/bottom fades combine like two layers, so the corners have no seam
+          const ds = hw - Math.abs(x - hw) - BOW_SIDE * v * v, dt = hh - Math.abs(y - hh) - BOW_TOP * u * u;
+          const es = A_SIDE * Math.exp(-Math.max(0, ds) / T_SIDE) + 0.35 * Math.exp(-Math.max(0, ds) / 0.9);   // soft fade + thin dark rim
+          const et = A_TOP * Math.exp(-Math.max(0, dt) / T_TOP);
+          const inner = 1 - (1 - Math.min(1, es)) * (1 - et);
+          edge = din >= 0 ? inner : inner + (1 - inner) * Math.min(1, -din / SOFT);
+        } else edge = din >= 0 ? A * Math.exp(-din / T) : A + (1 - A) * Math.min(1, -din / SOFT);
         const dx = Math.min(x, vw - x), dy = Math.min(y, vh - y);
-        const corner = 0.5 * Math.exp(-Math.pow(Math.hypot(dx, dy) / CR, 1.6));
+        const corner = (phone ? 0.25 : 0.5) * Math.exp(-Math.pow(Math.hypot(dx, dy) / CR, 1.6));
         const a = 1 - (1 - edge) * (1 - corner);
         d[(j * W + i) * 4 + 3] = a * 255 | 0;
       }

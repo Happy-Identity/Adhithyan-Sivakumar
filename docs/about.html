@@ -968,8 +968,11 @@ INDUSTRIES.forEach((name, i) => {
 const colorEl = document.getElementById('photoColor');
 colorEl.style.backgroundImage = 'url("' + PHOTO + '")';
 const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
-const light = document.createElement('canvas'), lctx = light.getContext('2d');   // grain, right side only
-const dark = document.createElement('canvas'), dkctx = dark.getContext('2d');    // darker grain for the brush
+// the grain "boils": a few pre-made grain frames, each with fresh noise, swapped ~11 times a second
+const GRAIN_FRAMES = 5, SHIMMER_MS = 90;
+const LF = Array.from({ length: GRAIN_FRAMES }, () => document.createElement('canvas'));   // light grain, right side only
+const DF = Array.from({ length: GRAIN_FRAMES }, () => document.createElement('canvas'));   // darker grain for the brush
+let light = LF[0], dark = DF[0], frameIdx = 0;
 const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
 const mask = document.createElement('canvas'), mctx = mask.getContext('2d');
 const img = new Image(); img.crossOrigin = 'anonymous';
@@ -1043,7 +1046,7 @@ function build() {
   W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
   const GW = Math.round(innerWidth), GH = Math.round(innerHeight);   // grain at screen-pixel scale
   for (const c of [cv, tmp]) { c.width = W; c.height = H; }
-  for (const c of [light, dark]) { c.width = GW; c.height = GH; }
+  for (const c of [...LF, ...DF]) { c.width = GW; c.height = GH; }
   // scale to cover with some zoom, face centre on the split, eyes at EYES_AT
   const vw = innerWidth, vh = innerHeight, split = splitX() || vw * 0.5;
   const sc = Math.max(vw / img.naturalWidth, vh / img.naturalHeight) * ZOOM;
@@ -1058,13 +1061,17 @@ function build() {
   sx.drawImage(img, cx * dpr / 2, cy * dpr / 2, cw * dpr / 2, ch * dpr / 2);
   let pix; try { pix = sx.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
   const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
-  const nz = blurNoise(GW, GH, 1);
   const textFade = innerWidth >= 810 ? (u => 1 - 0.92 * smooth01((u - 0.54) / 0.12)) : null;   // keep the text column almost clean
-  makeGrain(light, GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97], textFade);
-  makeGrain(dark, GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.18 + d * 1.15) * smooth01((d - 0.06) / 0.12), [96, 89, 80], textFade);
+  const nFrames = reduce ? 1 : GRAIN_FRAMES;
+  for (let f = 0; f < nFrames; f++) {
+    const nz = blurNoise(GW, GH, 1);   // fresh noise per frame: same face, dots in new places
+    makeGrain(LF[f], GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97], textFade);
+    makeGrain(DF[f], GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.18 + d * 1.15) * smooth01((d - 0.06) / 0.12), [96, 89, 80], textFade);
+  }
+  grainCount = nFrames; frameIdx = 0; light = LF[0]; dark = DF[0];
   // the grain shows only on the right of the split; the left stays colour until brushed
   splitDev = split * dpr;
-  lctx.clearRect(0, 0, Math.floor(split), GH);
+  for (let f = 0; f < nFrames; f++) LF[f].getContext('2d').clearRect(0, 0, Math.floor(split), GH);
   cell = 3 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell);
   field = new Float32Array(FW * FH); dfield = new Float32Array(FW * FH); noise = new Float32Array(FW * FH);
   for (let i = 0; i < noise.length; i++) noise[i] = Math.random();
@@ -1139,6 +1146,13 @@ addEventListener('pointermove', e => {
   if (!raf) raf = requestAnimationFrame(loop);
 }, { passive: true });
 document.addEventListener('pointerleave', () => { last = null; });
+let grainCount = 1;
+setInterval(() => {   // shimmer: step to the next grain frame (paused when the tab is hidden, the hero is off screen, or motion is reduced)
+  if (!ready || reduce || grainCount < 2 || document.hidden || scrollY > innerHeight * 1.2) return;
+  frameIdx = (frameIdx + 1 + Math.floor(Math.random() * (grainCount - 1))) % grainCount;
+  light = LF[frameIdx]; dark = DF[frameIdx];
+  if (!raf) render();
+}, SHIMMER_MS);
 img.onload = build; img.src = PHOTO;
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
 

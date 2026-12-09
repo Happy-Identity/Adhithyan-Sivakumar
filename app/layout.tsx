@@ -4,6 +4,7 @@ import "@fontsource-variable/outfit"
 import "./globals.css"
 import InkCursor from "@/components/InkCursor"
 import TvFrame from "@/components/TvFrame"
+import SmoothScroll from "@/components/SmoothScroll"
 
 export const metadata: Metadata = {
   title: "Contact — Adhithyan Sivakumar",
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <TvFrame />
+        <SmoothScroll />
         <InkCursor />
       </body>
     </html>

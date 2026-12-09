@@ -778,6 +778,12 @@ input[type=file]{display:none}
 /* ---------- CRT TV frame (drawn by script) ---------- */
 .vignette { display: none; }
 .tv { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; image-rendering: auto; }
+
+/* ---------- Fixed menu, part of the TV ---------- */
+html { scroll-behavior: auto; }
+.topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; }
+body:not(.about) { padding-top: 48px; }
+@media (max-width: 809.98px) { body:not(.about) { padding-top: 37px; } }
 </style>
 <style>
 /* ---------- About page ---------- */
@@ -1177,13 +1183,13 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   const ctx = c.getContext('2d');
   function draw() {
     const vw = innerWidth, vh = innerHeight;
-    const q = 2;                                     // half-size render, smoothly scaled up
+    const q = 1 / Math.min(2, window.devicePixelRatio || 1);   // full resolution, so the corner curve is crisp
     const W = Math.ceil(vw / q), H = Math.ceil(vh / q);
     c.width = W; c.height = H;
     const phone = vw < 810;
     const s = Math.max(0.5, Math.min(1, vw / 1920));
-    const R = (phone ? 36 : 46) * s;                 // screen corner radius
-    const SOFT = 10 * s;                             // blur of the black edge
+    const R = (phone ? 30 : 40) * s;                 // screen corner radius
+    const SOFT = 2.2;                                // just enough to anti-alias the curve
     const BOW_TOP = 9 * s, BOW_SIDE = 5 * s;         // CRT curvature: edges pull in toward the corners
     const A_SIDE = 0.33, T_SIDE = 8 * s;             // side edges: strength, falloff
     const A_TOP = phone ? 0.85 : 0.5, T_TOP = (phone ? 40 : 13) * s;  // top/bottom edges
@@ -1213,6 +1219,36 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   }
   let t; draw();
   addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
+})();
+</script>
+<script>
+/* ---------- TV scroll: fixed menu, content glides behind the glass with momentum ---------- */
+(function () {
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!fine || reduce) return;                      // phones and reduced motion keep native scrolling
+  const EASE = 0.085;
+  let target = scrollY, current = scrollY, raf = 0, animating = false;
+  const max = () => document.documentElement.scrollHeight - innerHeight;
+  function tick() {
+    current += (target - current) * EASE;
+    if (Math.abs(target - current) < 0.4) current = target;
+    animating = true; window.scrollTo(0, current); animating = false;
+    raf = current !== target ? requestAnimationFrame(tick) : 0;
+  }
+  addEventListener('wheel', e => {
+    if (e.ctrlKey || e.defaultPrevented) return;
+    // let inner scrollable areas (the message box) scroll on their own
+    const t = e.target.closest && e.target.closest('textarea, [data-native-scroll]');
+    if (t && t.scrollHeight > t.clientHeight) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
+    target = Math.max(0, Math.min(max(), target + e.deltaY * unit));
+    if (!raf) raf = requestAnimationFrame(tick);
+  }, { passive: false });
+  // keyboard, scrollbar and links still work: follow them
+  addEventListener('scroll', () => { if (!animating && !raf) { target = current = scrollY; } }, { passive: true });
+  addEventListener('resize', () => { target = Math.min(target, max()); });
 })();
 </script>
 </body>

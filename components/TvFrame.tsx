@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react"
 
-/** CRT TV frame: rounded screen, soft black edges that bow in toward the corners, corner shading. */
+/** CRT TV frame: crisp rounded screen corners, soft dark edges that bow in toward the corners, corner shading. */
 export default function TvFrame() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -12,13 +12,13 @@ export default function TvFrame() {
     if (!ctx) return
     function draw() {
       const vw = innerWidth, vh = innerHeight;
-      const q = 2;                                     // half-size render, smoothly scaled up
+      const q = 1 / Math.min(2, window.devicePixelRatio || 1);   // full resolution, so the corner curve is crisp
       const W = Math.ceil(vw / q), H = Math.ceil(vh / q);
       c.width = W; c.height = H;
       const phone = vw < 810;
       const s = Math.max(0.5, Math.min(1, vw / 1920));
-      const R = (phone ? 36 : 46) * s;                 // screen corner radius
-      const SOFT = 10 * s;                             // blur of the black edge
+      const R = (phone ? 30 : 40) * s;                 // screen corner radius
+      const SOFT = 2.2;                                // just enough to anti-alias the curve
       const BOW_TOP = 9 * s, BOW_SIDE = 5 * s;         // CRT curvature: edges pull in toward the corners
       const A_SIDE = 0.33, T_SIDE = 8 * s;             // side edges: strength, falloff
       const A_TOP = phone ? 0.85 : 0.5, T_TOP = (phone ? 40 : 13) * s;  // top/bottom edges

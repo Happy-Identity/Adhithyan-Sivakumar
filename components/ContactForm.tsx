@@ -186,10 +186,10 @@ export default function ContactForm() {
           </label>
           <div className="rec-buttons">
             <button type="button" className="rec-btn" onClick={() => rec.start("voice")} disabled={recording || busy}>
-              <MicIcon /> Voice
+              <MicIcon /> <span className="rec-label">Voice</span>
             </button>
             <button type="button" className="rec-btn" onClick={() => rec.start("video")} disabled={recording || busy}>
-              <VideoIcon /> Video
+              <VideoIcon /> <span className="rec-label">Video</span>
             </button>
           </div>
         </div>

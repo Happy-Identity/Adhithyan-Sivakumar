@@ -708,6 +708,72 @@ input[type=file]{display:none}
 .cur.is-text .cur-cross { opacity: 0; }
 @media (hover: none), (pointer: coarse) { .cur { display: none; } }
 
+
+/* ---------- TV-screen frame (rounded dark corners + heavy edge vignette) ---------- */
+
+.vignette {
+  inset: 3px;
+  border-radius: 34px;
+  box-shadow:
+    0 0 0 60px #0d0b08,
+    inset 0 0 130px 36px rgba(30, 21, 12, 0.62),
+    inset 0 0 26px 6px rgba(18, 12, 7, 0.6);
+}
+
+/* ---------- Phone layout, matched to the reference ---------- */
+
+@media (max-width: 809.98px) {
+  .vignette {
+    inset: 2px;
+    border-radius: 22px;
+    box-shadow:
+      0 0 0 60px #0d0b08,
+      inset 0 64px 38px -18px rgba(12, 9, 6, 0.94),
+      inset 0 -50px 36px -20px rgba(12, 9, 6, 0.85),
+      inset 0 0 70px 20px rgba(18, 12, 7, 0.78),
+      inset 0 0 16px 4px rgba(0, 0, 0, 0.6);
+  }
+  .topbar {
+    flex-direction: row;
+    gap: 0;
+    padding: 20px 20px 0;
+    font-size: 13px;
+    z-index: 60;
+  }
+  .topbar nav { gap: 4px; }
+  .topbar a { color: rgba(246, 235, 211, 0.72); }
+  .topbar > a:first-child, .topbar a[aria-current="page"] { color: #f6ebd3; }
+  .main { padding: 40px 20px 32px; }
+  .meta { font-size: 14px; }
+  .portrait { height: 116px; }
+  .social {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 0;
+    padding-top: 12px;
+  }
+  .social li:nth-child(even) { text-align: right; }
+  .social a { font-size: 32px; }
+  .form { padding-top: 44px; gap: 14px; }
+  .field { height: 54px; }
+  .field-label, .input, .cycling { font-size: 18px; }
+  .message { margin-top: 12px; min-height: 0; }
+  .message-head {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 18px 16px 0;
+    gap: 12px;
+  }
+  .message-label { width: auto; }
+  .textarea { font-size: 17px; min-height: 104px; }
+  .rec-buttons { align-self: flex-start; gap: 14px; padding-right: 0; }
+  .rec-btn { padding: 4px 6px; margin: -4px -6px; }
+  .rec-btn svg { width: 19px; height: 19px; }
+  .rec-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hint { font-size: 14px; }
+  .submit { height: 52px; font-size: 16px; }
+  .consent, .form-error { font-size: 12px; }
+}
 </style>
 </head>
 <body>
@@ -746,8 +812,8 @@ input[type=file]{display:none}
       <div class="message-head">
         <label class="message-label"><span class="sr-only">Tell me about your project</span><textarea class="textarea" name="message" placeholder="Tell me about your project" maxlength="5000"></textarea></label>
         <div class="rec-buttons">
-          <button type="button" class="rec-btn" id="voiceBtn"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" stroke="currentColor"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" stroke="currentColor" stroke-linecap="round"/></svg> Voice</button>
-          <button type="button" class="rec-btn" id="videoBtn"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><circle cx="8" cy="8" r="2.5" stroke="currentColor"/></svg> Video</button>
+          <button type="button" class="rec-btn" id="voiceBtn"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" stroke="currentColor"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" stroke="currentColor" stroke-linecap="round"/></svg> <span class="rec-label">Voice</span></button>
+          <button type="button" class="rec-btn" id="videoBtn"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><circle cx="8" cy="8" r="2.5" stroke="currentColor"/></svg> <span class="rec-label">Video</span></button>
           <input type="file" id="voiceFile" accept="audio/*" capture>
           <input type="file" id="videoFile" accept="video/*" capture="user">
         </div>

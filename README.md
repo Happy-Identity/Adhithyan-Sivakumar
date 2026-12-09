@@ -11,13 +11,13 @@ A Next.js contact page with:
 
 ## Quick live link: GitHub Pages (static version)
 
-The `docs/` folder is a single-file static version of the same page. It has every animation, plus voice and video recording in the browser, and needs no server.
+`index.html` (in the repository root, with an identical copy in `docs/`) is a single-file static version of the same page. It has every animation, plus voice and video recording in the browser, and needs no server.
 
 1. In this repository on GitHub, go to **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **Deploy from a branch**. Set **Branch** to `main` and the folder to `/docs`, then click **Save**.
+2. Under **Build and deployment → Source**, choose **Deploy from a branch**. Set **Branch** to `main` and the folder to `/ (root)` or `/docs` (both work), then click **Save**.
 3. After about a minute the page is live at **https://happy-identity.github.io/adhithyan-sivakumar/**.
 
-**To switch sending on** in the static version: open `docs/index.html`, find `const CONTACT_EMAIL = '';` and put your inbox between the quotes. Messages, with voice and video notes attached (up to 10 MB), are delivered by [FormSubmit](https://formsubmit.co). The first message sends you a one-time confirmation email.
+**To switch sending on** in the static version: open `index.html` (and `docs/index.html`), find `const CONTACT_EMAIL = '';` and put your inbox between the quotes. Messages, with voice and video notes attached (up to 10 MB), are delivered by [FormSubmit](https://formsubmit.co). The first message sends you a one-time confirmation email.
 
 The Next.js version (everything outside `docs/`) is the fuller option: emails go through Resend, and longer recordings go to Vercel Blob. See below.
 

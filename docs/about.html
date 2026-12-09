@@ -796,6 +796,8 @@ body.about { background: var(--paper); }
 .stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--paper); }
 .stage-color { position: absolute; inset: 0; background-size: cover; background-repeat: no-repeat; clip-path: inset(0 calc(100% - var(--split)) 0 0); }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the portrait hangs slightly behind the screen: it tilts and drifts against the mouse like a 3D card */
+.stage-tilt { position: absolute; inset: 0; transform-origin: 50% 50%; transform: scale(1.045); will-change: transform; }
 :root { --split: 40.6vw; }
 
 .content { position: relative; z-index: 2; }
@@ -882,8 +884,10 @@ body.about { background: var(--paper); }
 </head>
 <body class="about">
 <div class="stage" aria-hidden="true">
-  <div class="stage-color" id="photoColor"></div>
-  <canvas id="stage"></canvas>
+  <div class="stage-tilt">
+    <div class="stage-color" id="photoColor"></div>
+    <canvas id="stage"></canvas>
+  </div>
 </div>
 
 <header class="topbar">
@@ -966,6 +970,7 @@ INDUSTRIES.forEach((name, i) => {
    The cursor paints a thick band of dark grain over the colour side that erodes away,
    and darkens the grain on the dotted side in a soft trailing patch. */
 const colorEl = document.getElementById('photoColor');
+const tiltState = { x: 0, y: 0, s: 1.045 };   // current drift of the portrait layer, used to keep the brush under the cursor
 colorEl.style.backgroundImage = 'url("' + PHOTO + '")';
 const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
 // Live grain, as on the reference: computed fresh on the GPU every frame. Each speck's noise turns smoothly
@@ -1209,7 +1214,9 @@ function loop(t) {
 }
 addEventListener('pointermove', e => {
   if (!ready || reduce || e.pointerType === 'touch') return;
-  const x = e.clientX, y = e.clientY;
+  // the portrait layer is drifted and scaled, so paint where the cursor lands on the photo
+  const x = innerWidth / 2 + (e.clientX - innerWidth / 2 - tiltState.x) / tiltState.s;
+  const y = innerHeight / 2 + (e.clientY - innerHeight / 2 - tiltState.y) / tiltState.s;
   if (last) {
     const d = Math.hypot(x - last.x, y - last.y), steps = Math.min(60, Math.ceil(d / 4));
     for (let i = 1; i <= steps; i++) splat(last.x + (x - last.x) * i / steps, last.y + (y - last.y) * i / steps, 0.16);
@@ -1226,6 +1233,26 @@ document.addEventListener('pointerleave', () => { last = null; });
     if (!raf) render();
   };
   requestAnimationFrame(tick);
+})();
+(function tilt() {   // 3D drift: eased, opposite to the mouse, holds where it settles; mouse devices only
+  if (reduce || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const el = document.querySelector('.stage-tilt');
+  let tx = 0, ty = 0, cx = 0, cy = 0, run = 0;   // target / current mouse offset from centre, -1..1
+  const apply = () => {
+    const X = -cx * 10, Y = -cy * 16;
+    tiltState.x = X; tiltState.y = Y;
+    el.style.transform = `perspective(1400px) translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) rotateX(${(cy * 2.4).toFixed(3)}deg) rotateY(${(-cx * 1.8).toFixed(3)}deg) rotateZ(${(cx * 0.35).toFixed(3)}deg) scale(${tiltState.s})`;
+  };
+  const step = () => {
+    cx += (tx - cx) * 0.055; cy += (ty - cy) * 0.055; apply();
+    run = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.0004 ? requestAnimationFrame(step) : 0;
+  };
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    tx = Math.max(-1, Math.min(1, e.clientX / innerWidth * 2 - 1));
+    ty = Math.max(-1, Math.min(1, e.clientY / innerHeight * 2 - 1));
+    if (!run) run = requestAnimationFrame(step);
+  }, { passive: true });
 })();
 img.onload = build; img.src = PHOTO;
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });

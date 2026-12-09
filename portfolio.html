@@ -127,13 +127,17 @@ body.is-open .panel { transform: none; }
 
 /* phone */
 @media (max-width: 809.98px) {
-  :root { --cw: 70vw; }
+  :root { --cw: 68vw; --ch: calc(var(--cw) / 1.6); }
   .topbar { padding: 14px 16px 0; font-size: 10.5px; white-space: nowrap; }
-  .filters { top: 15vh; gap: 28px; font-size: 14px; }
-  .tabs { gap: 12px; }
-  .caption { top: calc(50% + var(--ch) / 2 + 44px); }
-  .caption b { font-size: 18px; } .caption span { font-size: 13px; }
-  .note { font-size: 10.5px; white-space: nowrap; }
+  .filters { top: calc(50% - var(--ch) / 2 - 52px); gap: 30px; font-size: 13px; }
+  .tabs { gap: 10px; }
+  .views { gap: 10px; }
+  .views button, .views svg { width: 19px; height: 13px; }
+  .frame { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 12px); }
+  .preview { inset: 6px; }
+  .caption { top: calc(50% + var(--ch) / 2 + 20px); }
+  .caption b { font-size: 14.5px; } .caption span { font-size: 11px; margin-top: 2px; }
+  .note { display: none; }
   .grid { grid-template-columns: 1fr 1fr; padding: calc(15vh + 48px) 16px 12vh; gap: 22px 12px; }
   .grid b { font-size: 14px; } .grid span { font-size: 11px; }
   .media { width: 100%; padding: 60px 14px 14px; gap: 12px; z-index: 9; top: auto; height: 100%; }
@@ -230,22 +234,22 @@ const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: true,
 const COLS = 4, ROWS = 2, CELL_W = 1024, CELL_H = 630;
 let list = PROJECTS.map((p, i) => i);          // indices of the projects in the current filter
 let scroll = 0, target = 0, lastWheel = 0, zoom = 1, fade = 1, fadeTarget = 1, others = 1, hideSlot = 1e9, dpr = 1;
-let W = 0, H = 0, CW = 0, CH = 0, GAP = 0, PITCH = 0;
+let W = 0, H = 0, CW = 0, CH = 0, GAP = 0, PITCH = 0, BEND = { a: 0.82, k: 0.68, q: 1.35 };
 const u = {};
 let prog = null;
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uAtlas; uniform vec2 uRes; uniform vec3 uCard; uniform float uScroll, uZoom, uFade, uOthers, uHide, uN, uBendOn, uDpr;
+uniform sampler2D uAtlas; uniform vec2 uRes; uniform vec3 uCard; uniform float uScroll, uZoom, uFade, uOthers, uHide, uN, uBendOn, uDpr, uA, uK, uQ;
 uniform int uIdx[16];
 out vec4 o;
-const float A = 0.82, WB = 0.18;
+
 // the wall: flat-ish in the middle, rolling toward the viewer at both ends (taller, squeezed, with colour fringes)
-float bendAt(float X){ return smoothstep(A, 1., abs(X)) * uBendOn; }
+float bendAt(float X){ return smoothstep(uA, 1., abs(X)) * uBendOn; }
 float arcAt(float X, float hx){
-  float t = clamp((abs(X) - A) / WB, 0., 1.);
-  return X * hx + sign(X) * 1.35 * hx * WB * (t*t*t - .5*t*t*t*t) * uBendOn;
+  float WB = 1. - uA, t = clamp((abs(X) - uA) / WB, 0., 1.);
+  return X * hx + sign(X) * uQ * hx * WB * (t*t*t - .5*t*t*t*t) * uBendOn;
 }
 vec4 cardAt(float s, float yw, float slot0){
   float pitch = uCard.x + uCard.z;
@@ -271,7 +275,7 @@ void main(){
   float hx = res.x * .5;
   float X = (f.x - hx) / hx, Y = f.y - res.y * .5;
   float b = bendAt(X);
-  float H = (1. + .035 * X * X + .68 * b) * uZoom;
+  float H = (1. + .035 * X * X + uK * b) * uZoom;
   float yw = Y / H;
   float s = arcAt(X, hx) / uZoom;
   float slot0 = floor(uScroll / (uCard.x + uCard.z) + .5);
@@ -293,7 +297,7 @@ function compile() {
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  ['uAtlas', 'uRes', 'uCard', 'uScroll', 'uZoom', 'uFade', 'uOthers', 'uHide', 'uN', 'uBendOn', 'uDpr', 'uIdx'].forEach(n => u[n] = gl.getUniformLocation(prog, n));
+  ['uAtlas', 'uRes', 'uCard', 'uScroll', 'uZoom', 'uFade', 'uOthers', 'uHide', 'uN', 'uBendOn', 'uDpr', 'uIdx', 'uA', 'uK', 'uQ'].forEach(n => u[n] = gl.getUniformLocation(prog, n));
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   return true;
 }
@@ -301,7 +305,8 @@ function size() {
   dpr = Math.min(2, devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  CW = phone() ? W * 0.70 : W * 0.271; CH = CW / 1.625; GAP = phone() ? W * 0.035 : W * 0.0156; PITCH = CW + GAP;
+  CW = phone() ? W * 0.68 : W * 0.271; CH = CW / 1.6; GAP = phone() ? W * 0.05 : W * 0.0156; PITCH = CW + GAP;
+  BEND = phone() ? { a: 0.66, k: 1.05, q: 2.2 } : { a: 0.82, k: 0.68, q: 1.35 };
   if (gl) gl.viewport(0, 0, cv.width, cv.height);
   scroll = target = Math.round(target / (PITCH || 1)) * PITCH;
 }
@@ -335,6 +340,7 @@ function draw() {
   gl.uniform1f(u.uScroll, scroll); gl.uniform1f(u.uZoom, zoom);
   gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uOthers, others); gl.uniform1f(u.uHide, hideSlot);
   gl.uniform1f(u.uN, list.length); gl.uniform1f(u.uBendOn, bendOn);
+  gl.uniform1f(u.uA, BEND.a); gl.uniform1f(u.uK, BEND.k); gl.uniform1f(u.uQ, BEND.q);
   const idx = new Int32Array(16); list.forEach((v, k) => idx[k] = v); gl.uniform1iv(u.uIdx, idx);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
@@ -388,8 +394,8 @@ cv.addEventListener('pointerup', e => {
 cv.addEventListener('pointerleave', () => { hovering = false; });
 // screen x -> which slot is there (inverse of the wall shape)
 function slotAtX(x) {
-  const half = W / 2, X = (x - half) / half, t = Math.min(1, Math.max(0, (Math.abs(X) - 0.82) / 0.18));
-  const s = (X * half + Math.sign(X) * 1.35 * half * 0.18 * (t ** 3 - 0.5 * t ** 4)) / zoom;
+  const half = W / 2, X = (x - half) / half, WB = 1 - BEND.a, t = Math.min(1, Math.max(0, (Math.abs(X) - BEND.a) / WB));
+  const s = (X * half + Math.sign(X) * BEND.q * half * WB * (t ** 3 - 0.5 * t ** 4)) / zoom;
   const q = s + scroll, i = Math.round(q / PITCH), lx = q - i * PITCH;
   return Math.abs(lx) <= CW / 2 ? i : null;
 }

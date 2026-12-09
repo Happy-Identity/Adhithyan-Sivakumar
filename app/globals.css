@@ -753,3 +753,7 @@ a {
   .submit { height: 52px; font-size: 16px; }
   .consent, .form-error { font-size: 12px; }
 }
+
+/* ---------- CRT TV frame (drawn by script) ---------- */
+.vignette { display: none; }
+.tv { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; image-rendering: auto; }

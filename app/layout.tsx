@@ -3,6 +3,7 @@ import "@fontsource-variable/manrope"
 import "@fontsource-variable/outfit"
 import "./globals.css"
 import InkCursor from "@/components/InkCursor"
+import TvFrame from "@/components/TvFrame"
 
 export const metadata: Metadata = {
   title: "Contact — Adhithyan Sivakumar",
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         {children}
+        <TvFrame />
         <InkCursor />
       </body>
     </html>

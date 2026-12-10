@@ -778,7 +778,7 @@ body:not(.about) { padding-top: 0; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
 .name { position: fixed; z-index: 4; left: 2.6vw; top: 26vh; margin: 0; font-family: var(--font-display); font-weight: 600; color: #f4efe6;
   font-size: clamp(30px, 3.3vw, 62px); letter-spacing: -0.04em; line-height: 1; pointer-events: none; opacity: 0; }
-.words { position: fixed; z-index: 4; left: 0; right: 0; top: 63vh; display: flex; align-items: baseline; padding: 0 2.6vw; pointer-events: none;
+.words { position: fixed; z-index: 4; left: 0; right: 0; top: 30vh; display: flex; align-items: baseline; padding: 0 2.6vw; pointer-events: none;
   font-family: var(--font-display); font-weight: 600; font-size: clamp(54px, 7.2vw, 150px); letter-spacing: -0.045em; line-height: 1; color: #f3df7a;
   text-shadow: 0 0 10px rgba(255, 218, 92, .55), 0 0 34px rgba(255, 186, 60, .35), 0 0 70px rgba(255, 160, 40, .2); }
 .words span { opacity: 0; }
@@ -792,11 +792,11 @@ body:not(.about) { padding-top: 0; }
   .words .w3 { margin: 0; flex-basis: 100%; text-align: right; }
 }
 </style>
-<link rel="stylesheet" href="transitions.css?v=mxhrbekh">
-<script src="transitions.js?v=mxhrbekh"></script>
-<script src="vendor/gsap.min.js?v=mxhrbekh"></script>
-<script src="vendor/three.min.js?v=mxhrbekh"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhrbekh">
+<link rel="stylesheet" href="transitions.css?v=mxhrgvml">
+<script src="transitions.js?v=mxhrgvml"></script>
+<script src="vendor/gsap.min.js?v=mxhrgvml"></script>
+<script src="vendor/three.min.js?v=mxhrgvml"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhrgvml">
 </head>
 <body class="home intro">
 <header class="topbar">
@@ -962,7 +962,7 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
     if (img.naturalWidth) {     // cover the screen with the photo, keeping the face in view
       const ia = img.naturalWidth / img.naturalHeight, sa = innerWidth / innerHeight;
       const sx = sa > ia ? 1 : sa / ia, sy = sa > ia ? ia / sa : 1;
-      U.uCover.value = [sx, sy, (1 - sx) / 2, (1 - sy) * .35];
+      U.uCover.value = [sx, sy, (1 - sx) * .62, (1 - sy) * .35];   // he sits right of centre in the photo: keep him in view on narrow screens
     }
   }
   const draw = () => renderer.render(scene, cam);
@@ -1001,7 +1001,7 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
   }
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxhrbekh"></script>
-<script src="smooth.js?v=mxhrbekh"></script>
+<script src="vendor/lenis.min.js?v=mxhrgvml"></script>
+<script src="smooth.js?v=mxhrgvml"></script>
 </body>
 </html>

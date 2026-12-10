@@ -17,6 +17,10 @@
   // then the links ink in and the rest of the page fades up (as in the reference)
   let arrive = null;
   try { arrive = sessionStorage.getItem('pt-arrive'); sessionStorage.removeItem('pt-arrive'); } catch (e) {}
+  if (arrive === 'from-contact' && here === 'about.html' && !reduce) {
+    try { window.__ptBox = JSON.parse(sessionStorage.getItem('pt-box')); } catch (e) {}
+    if (window.__ptBox) { window.__ptArriveFrom = 'contact'; document.documentElement.classList.add('pt-from-contact'); }
+  }
   if (arrive === 'from-about' && here === 'index.html' && !reduce) {
     document.documentElement.classList.add('pt-arrive');
     const start = () => {
@@ -107,6 +111,20 @@
       }), 60);
       return;
     }
+    if (here === 'index.html' && to === 'about.html') {      // Contacts -> About: links blob away, the frame and form fade, then About grows the strip back
+      const pr = document.getElementById('portrait'), sp = document.getElementById('stipple');
+      if (pr) {
+        const r = pr.getBoundingClientRect(), m = sp ? new DOMMatrixReadOnly(getComputedStyle(sp).transform) : null;
+        try {
+          sessionStorage.setItem('pt-box', JSON.stringify({ L: r.left, T: r.top, W: r.width, H: r.height, s: m && m.a > 0 ? m.a : 1, vw: innerWidth, vh: innerHeight }));
+          if (r.bottom > 0 && r.top < innerHeight) sessionStorage.setItem('pt-arrive', 'from-contact');
+        } catch (e) {}
+      }
+      document.documentElement.classList.add('pt-leave');
+      els.forEach((el, i) => inkOut(el, i * 25, 230));
+      setTimeout(go, 280);
+      return;
+    }
     els.forEach((el, i) => inkOut(el, i * 40, 380));
     setTimeout(go, els.length ? 380 + Math.min(els.length, 6) * 40 : 0);
   });
@@ -115,6 +133,7 @@
     if (!e.persisted) return;
     leaving = false;
     touched.splice(0).forEach(el => { el.style.filter = ''; el.style.opacity = ''; });
+    document.documentElement.classList.remove('pt-leave');
     if (window.__restoreMorph) window.__restoreMorph();
   });
 })();

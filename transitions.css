@@ -23,8 +23,14 @@ html.pt-morph::view-transition-old(root) { animation: pt-fade-out .2s ease .18s 
 html.pt-morph::view-transition-new(root) { animation: pt-fade-in .2s ease .12s both; }
 @keyframes pt-fade-out { to { opacity: 0; } }
 @keyframes pt-fade-in { from { opacity: 0; } }
-html.pt-to-about::view-transition-old(root) { animation: pt-fade-out .4s ease both; }
-html.pt-to-about::view-transition-new(root) { animation: pt-fade-in .5s ease .2s both; }
+/* Contacts -> About: hold the old strip on screen until About has drawn it in the same place, then swap */
+html.pt-to-about::view-transition-old(root) { z-index: 1; animation: pt-fade-out .22s ease .42s both; }   /* the strip stays on top while About gets ready underneath */
+html.pt-to-about::view-transition-new(root) { animation: none; }
+html.pt-from-contact .stage { visibility: hidden; }
+html.pt-from-contact .hero h1, html.pt-from-contact .hero p { opacity: 0; }
+/* Contacts, leaving for About: the frame, corners and form fade while the links blob away */
+html.pt-leave .framed.portrait { border-color: transparent; transition: border-color .2s ease; }
+html.pt-leave .framed.portrait > .cross, html.pt-leave .form, html.pt-leave .footer, html.pt-leave .meta { opacity: 0; transition: opacity .2s ease; }
 
 /* Contacts, arriving from About: everything but the portrait waits, then comes in */
 html.pt-arrive .framed.portrait { border-color: transparent; transition: border-color .35s ease; }

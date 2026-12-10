@@ -1180,6 +1180,7 @@ function build() {
   }
   mask.width = FW; mask.height = FH;
   ready = true; render();
+  if (window.__ptArriveFrom === 'contact' && !window.__ptArrived) { window.__ptArrived = true; arriveFromContact(); }
 }
 function render() {
   if (!ready) return;
@@ -1324,9 +1325,9 @@ const smearF = (() => {
   document.body.appendChild(sv);
   return sv.querySelector('filter');
 })();
-window.__morphToContact = () => new Promise(done => {
-  const map = window.__aboutMap, box = contactBox;
-  if (!map || !box || box.vw !== innerWidth || box.vh !== innerHeight || scrollY > innerHeight * 0.5) return done(false);
+window.__morphToContact = (opt = {}) => new Promise(done => {
+  const map = window.__aboutMap, box = opt.box || contactBox, rev = !!opt.reverse;
+  if (!map || !box || Math.abs(box.vw - innerWidth) > 2 || Math.abs(box.vh - innerHeight) > 2 || scrollY > innerHeight * 0.5) return done(false);
   window.__ptFreeze = true;
   const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
   const vw = innerWidth, vh = innerHeight;
@@ -1349,9 +1350,9 @@ window.__morphToContact = () => new Promise(done => {
   tilt.style.transformOrigin = '0 0';
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = (phone ? 820 : 560) * (window.__ptSlow || 1), t0 = performance.now(), split0 = splitX();
+  const dur = (rev ? (phone ? 900 : 780) : (phone ? 820 : 560)) * (window.__ptSlow || 1), t0 = performance.now(), split0 = splitX();
   const step = now => {
-    const p = window.__ptP != null ? window.__ptP : Math.min(1, (now - t0) / dur), e = ease(p);   // __ptP: test hook to hold a frame
+    const tt = window.__ptP != null ? window.__ptP : Math.min(1, (now - t0) / dur), p = rev ? 1 - tt : tt, e = ease(p);   // __ptP: test hook to hold a frame; rev plays it backwards
     // the dots sweep across the colour half in the first part, so the whole face ends up dotted like the strip
     const sp = split0 * (1 - Math.min(1, p / 0.45));
     if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); glDraw(now); if (!raf) render(); }
@@ -1367,7 +1368,7 @@ window.__morphToContact = () => new Promise(done => {
     blur.setAttribute('stdDeviation', (60 * Math.min(1, p * 1.8)).toFixed(1) + ' 0');
     off.setAttribute('dx', (-40 * Math.min(1, p * 1.6)).toFixed(1));
     colorEl.style.opacity = Math.max(0, 1 - p / 0.7).toFixed(3);
-    if (p < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
+    if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
   };
   /* phone, from the reference's phone recording (20 fps): the picture's bottom edge rises up the screen,
      then the picture shrinks toward the top strip while the colour turns into dots from the bottom up */
@@ -1383,10 +1384,20 @@ window.__morphToContact = () => new Promise(done => {
     const w = ease(Math.min(1, Math.max(0, (p - 0.3) / 0.5)));
     const lineY = lerp(Bo + 60, T - 20, w);
     colorEl.style.setProperty('--hb', ((lineY - Ty) / S) + 'px');
-    if (p < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
+    if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
   };
   requestAnimationFrame(step);
 });
+/* Contacts -> About (the reference plays the same move backwards): the eyes strip grows back to the full
+   portrait, the colour slides in from the left as streaks and settles, then the heading inks in */
+function arriveFromContact() {
+  const finish = () => {
+    document.documentElement.classList.remove('pt-from-contact');
+    if (window.__ptAfterMorph) { const f = window.__ptAfterMorph; window.__ptAfterMorph = null; setTimeout(f, 60); }
+  };
+  window.__morphToContact({ box: window.__ptBox, reverse: true }).then(ok => { window.__restoreMorph(); finish(); });
+  requestAnimationFrame(() => document.documentElement.classList.remove('pt-from-contact'));
+}
 window.__restoreMorph = () => {
   window.__ptFreeze = false;
   const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
@@ -1468,7 +1479,8 @@ else {
     let k = 0;
     entries.forEach(en => { if (en.isIntersecting) { io.unobserve(en.target); reveal(en.target, (k++) * 110); } });
   }, { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
-  inks.forEach(el => io.observe(el));
+  const startInks = () => inks.forEach(el => io.observe(el));
+  if (window.__ptArriveFrom === 'contact') window.__ptAfterMorph = startInks; else startInks();
 }
 
 /* ---------- Odometer numbers ---------- */

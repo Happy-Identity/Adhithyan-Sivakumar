@@ -865,7 +865,6 @@ body.about { background: var(--paper); }
   :root { --split: 0px; }
   .stage-tilt { transform: none !important; }
   .stage-color { z-index: 1; }   /* colour sits over the dots until it is wiped away */
-  .stage canvas { opacity: 0.34; }
   .stage-color {
     clip-path: none; opacity: var(--color-o, 1);
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--hb, 100vh) - 110px), transparent var(--hb, 100vh));
@@ -905,13 +904,13 @@ body.about { background: var(--paper); }
 <link rel="stylesheet" href="transitions.css?v=1796901125">
 <script src="transitions.js?v=1796901125"></script>
 <script src="vendor/gsap.min.js"></script>
+<script src="vendor/three.min.js"></script>
 <link rel="stylesheet" href="vendor/lenis.css">
 </head>
 <body class="about">
 <div class="stage" aria-hidden="true">
   <div class="stage-tilt">
     <div class="stage-color" id="photoColor"></div>
-    <div class="stage-smear-clip" aria-hidden="true"><div class="stage-smear"></div></div>
     <canvas id="stage"></canvas>
   </div>
 </div>
@@ -996,24 +995,34 @@ INDUSTRIES.forEach((name, i) => {
    The cursor paints a thick band of dark grain over the colour side that erodes away,
    and darkens the grain on the dotted side in a soft trailing patch. */
 const colorEl = document.getElementById('photoColor');
-const smearEl = document.querySelector('.stage-smear'), smearClip = document.querySelector('.stage-smear-clip');
 const tiltState = { x: 0, y: 0, s: 1.045 };   // current drift of the portrait layer, used to keep the brush under the cursor
 colorEl.style.backgroundImage = 'url("' + PHOTO + '")';
-const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
-// Live grain, as on the reference: computed fresh on the GPU every frame. Each speck's noise turns smoothly
-// to a new random value (variance-preserving, so contrast never dips); the whole pattern reshuffles in ~0.3 s,
-// measured from the reference screen recording. No pre-made frames, no loop.
+const cv = document.getElementById('stage');
+let ctx = null;                         // 2D fallback only (no WebGL2)
+// The whole portrait is one Three.js shader: the colour photo, the live grain (computed fresh on the GPU every
+// frame: each speck's noise turns smoothly to a new random value; the pattern reshuffles in ~0.3 s, measured from
+// the reference recording), the ink brush trail, the black-and-white spread and the rectangle cut of the page move.
+// Animating any of it only changes a uniform, so nothing is copied or repainted.
 const GRAIN_RATE = 6.5;
 const light2d = document.createElement('canvas'), dark2d = document.createElement('canvas');   // static fallback
-const glc = document.createElement('canvas');
-const gl = reduce ? null : glc.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: true });
-let glProg = null, glU = {}, glTex = null, glReady = false, GWs = 1, GHs = 1;
-if (gl) {
-  const vs = `#version 300 es
-in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
-  const fs = `#version 300 es
-precision highp float; precision highp int;
-uniform sampler2D uPhoto; uniform vec2 uG, uS; uniform float uSplit, uT, uFade;
+const U = {
+  uPhoto: { value: null }, uMask: { value: null }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uImg: { value: [0, 0, 1, 1] },
+  uSplit: { value: 0 }, uT: { value: 0 }, uFade: { value: 0 }, uClip: { value: [-1e5, -1e5, 1e5, 1e5] },
+  uPhone: { value: 0 }, uHB: { value: 1e5 }, uColorO: { value: 1 }, uDotsO: { value: 1 }, uMaskSize: { value: [1, 1] }, uBrush: { value: 0 },
+};
+window.__aboutU = U;
+let three = null, glReady = false, maskTex = null, maskData = null;
+if (window.THREE) try {
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.setClearColor(0x000000, 0);
+  const mat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
+    vertexShader: `in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }`,
+    fragmentShader: `precision highp float; precision highp int;
+uniform sampler2D uPhoto, uMask;
+uniform vec2 uRes, uMaskSize; uniform vec4 uImg, uClip;
+uniform float uDpr, uSplit, uT, uFade, uPhone, uHB, uColorO, uDotsO, uBrush;
 out vec4 o;
 uint pcg(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v.x; }
@@ -1027,45 +1036,44 @@ float speck(vec2 c){                       // one speck's noise, centred: turns 
   return a * cos(g) + b * sin(g);
 }
 void main(){
-  float row = uG.y * 2. - 1. - floor(gl_FragCoord.y), x = floor(gl_FragCoord.x);
-  bool dk = row >= uG.y; float y = dk ? row - uG.y : row;
-  if (!dk && x < uSplit) { o = vec4(0.); return; }
-  ivec2 sp = ivec2(min(uS.x - 1., floor(x * uS.x / uG.x)), min(uS.y - 1., floor(y * uS.y / uG.y)));
-  vec4 px = texelFetch(uPhoto, sp, 0);
-  float l = dot(px.rgb, vec3(.299, .587, .114)); l = l * px.a + (1. - px.a);
-  float d = 1. - l, k;
-  if (dk) k = d < .06 ? 0. : clamp(.18 + d * 1.15, 0., 1.) * smoothstep(.06, .18, d);
-  else k = clamp(d * 1.1 - .04, 0., 1.);
-  if (uFade > .5) k *= 1. - .92 * smoothstep(.54, .66, x / uG.x);
+  vec2 css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;      // CSS px of the portrait layer, from the top
+  if (css.x < uClip.x || css.y < uClip.y || css.x > uClip.z || css.y > uClip.w) { o = vec4(0.); return; }
+  vec2 uv = (css - uImg.xy) / uImg.zw;
+  bool inImg = uv.x >= 0. && uv.y >= 0. && uv.x <= 1. && uv.y <= 1.;
+  vec3 photo = texture(uPhoto, clamp(uv, 0., 1.)).rgb;
+  float l = inImg ? dot(photo, vec3(.299, .587, .114)) : 1.;
+  float d = 1. - l;
+  float kL = clamp(d * 1.1 - .04, 0., 1.);
+  float kD = d < .06 ? 0. : clamp(.18 + d * 1.15, 0., 1.) * smoothstep(.06, .18, d);
+  if (uFade > .5) { float f = 1. - .92 * smoothstep(.54, .66, css.x / (uRes.x / uDpr)); kL *= f; kD *= f; }
+  vec2 g = floor(css);
   float n = 0.;                             // 3x3 box of specks = the soft 2-3 px clusters
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) n += speck(vec2(x + float(i), y + float(j)));
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) n += speck(g + vec2(float(i), float(j)));
   n = clamp(.5 + (n / 9.) / (.0962 * 2.8), 0., 1.);
-  float v = k < .03 ? 0. : clamp(k + (n - .5) * .62 * min(1., k * 4.), 0., 1.);
-  vec3 P = vec3(216., 204., 178.) / 255., I = (dk ? vec3(96., 89., 80.) : vec3(118., 109., 97.)) / 255.;
-  o = vec4(mix(P, I, v), 1.);
-}`;
-  const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return gl.getShaderParameter(x, gl.COMPILE_STATUS) ? x : (console.warn(gl.getShaderInfoLog(x)), null); };
-  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
-  if (v && f) {
-    glProg = gl.createProgram(); gl.attachShader(glProg, v); gl.attachShader(glProg, f); gl.linkProgram(glProg);
-    if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) glProg = null;
-  }
-  if (glProg) {
-    gl.useProgram(glProg);
-    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(glProg, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['uPhoto', 'uG', 'uS', 'uSplit', 'uT', 'uFade']) glU[n] = gl.getUniformLocation(glProg, n);
-    glTex = gl.createTexture();
-  }
-}
+  float vL = kL < .03 ? 0. : clamp(kL + (n - .5) * .62 * min(1., kL * 4.), 0., 1.);
+  float vD = kD < .03 ? 0. : clamp(kD + (n - .5) * .62 * min(1., kD * 4.), 0., 1.);
+  vec3 P = vec3(216., 204., 178.) / 255.;
+  vec3 gL = mix(P, vec3(118., 109., 97.) / 255., vL), gD = mix(P, vec3(96., 89., 80.) / 255., vD);
+  float a = uBrush > .5 ? texture(uMask, css * uDpr / uMaskSize).r : 0.;
+  vec3 col;
+  if (uPhone > .5) {                        // phone: faint dots, the colour photo over them down to its soft bottom edge
+    col = mix(P, gL, uDotsO);
+    float ca = (1. - smoothstep(uHB - 110., uHB, css.y)) * uColorO * (inImg ? 1. : 0.);
+    col = mix(col, photo, ca);
+  } else if (css.x < uSplit) col = mix(inImg ? photo : P, gD, a);          // colour side: the brush lays dark grain
+  else col = mix(gL, gD, 1. - (1. - a) * (1. - .85 * a));                // dotted side: the brush darkens the grain
+  o = vec4(col, 1.);
+}`,
+  });
+  const scene = new THREE.Scene(), cam = new THREE.Camera();
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+  three = { renderer, scene, cam };
+  colorEl.style.display = 'none';                                       // the shader draws the colour photo itself
+} catch (e) { console.warn('three', e); three = null; }
 function glDraw(now) {
-  gl.uniform1f(glU.uT, (now / 1000 * GRAIN_RATE) % 65536);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-}
-function drawGrain(c, which) {   // which: 0 = light (paper) grain, 1 = darker brush grain
-  if (glReady) c.drawImage(glc, 0, which * GHs, GWs, GHs, 0, 0, W, H);
-  else c.drawImage(which ? dark2d : light2d, 0, 0, W, H);
+  if (!three) return;
+  if (!reduce) U.uT.value = (now / 1000 * GRAIN_RATE) % 65536;
+  three.renderer.render(three.scene, three.cam);
 }
 let buildId = 0;
 const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
@@ -1140,8 +1148,8 @@ function build() {
   dpr = Math.min(1.5, devicePixelRatio || 1);
   W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
   const GW = Math.round(innerWidth), GH = Math.round(innerHeight);   // grain at screen-pixel scale
-  for (const c of [cv, tmp]) { c.width = W; c.height = H; }
-  GWs = GW; GHs = GH;
+  if (three) { three.renderer.setPixelRatio(dpr); three.renderer.setSize(innerWidth, innerHeight, false); } else { if (!ctx) ctx = cv.getContext('2d'); cv.width = W; cv.height = H; }
+  tmp.width = W; tmp.height = H;
   // scale to cover with some zoom, face centre on the split, eyes at EYES_AT
   const vw = innerWidth, vh = innerHeight, split = splitX() || vw * 0.5;
   const phone = vw < 810;   // phone: the face fills the screen, as on the reference
@@ -1152,58 +1160,23 @@ function build() {
   window.__aboutMap = { cx, cy, sc };   // photo position, used by the morph into the Contacts portrait
   colorEl.style.backgroundSize = cw + 'px ' + ch + 'px';
   colorEl.style.backgroundPosition = cx + 'px ' + cy + 'px';
-  {   // the colour streaks of the About -> Contacts move (reference frames 037-041): the hair at the face's left
-      // edge stretched out sideways, dark rows running longest, fading into the paper
-    const q = 0.22, nw = img.naturalWidth, nh = img.naturalHeight, F = window.__face;   // low resolution: soft streaks
-    const xmin = F.ex - 3.3 * F.ed, x1 = F.ex - 3.0 * F.ed, x2 = F.ex - 1.55 * F.ed, src = F.ex - 1.42 * F.ed;
-    const c = document.createElement('canvas'); c.width = Math.round((nw - xmin) * q); c.height = Math.round(nh * q);
-    const x = c.getContext('2d', { willReadFrequently: true });
-    const X1 = Math.round((x1 - xmin) * q), BW = Math.round((x2 - x1) * q);
-    // each row: the colour at that row's own hair/skin edge, stretched out to the left and fading to the right
-    const sx0 = Math.max(0, Math.round((F.ex - 2.2 * F.ed) * q)), sw2 = Math.round(2.2 * F.ed * q);
-    const t2 = document.createElement('canvas'); t2.width = Math.round(nw * q); t2.height = c.height;
-    const tx2 = t2.getContext('2d', { willReadFrequently: true }); tx2.drawImage(img, 0, 0, t2.width, t2.height);
-    const sd = tx2.getImageData(sx0, 0, sw2, c.height).data;
-    const d = x.createImageData(BW, c.height), px = d.data;
-    for (let r = 0; r < c.height; r++) {
-      let k = -1;
-      for (let i = 0; i < sw2; i++) { const o = (r * sw2 + i) * 4; if ((sd[o] * .3 + sd[o + 1] * .59 + sd[o + 2] * .11) < 150) { k = i; break; } }
-      if (k < 0) continue;
-      let R = 0, G = 0, Bc = 0, n = 0;
-      for (let i = k; i < Math.min(sw2, k + 6); i++) { const o = (r * sw2 + i) * 4; R += sd[o]; G += sd[o + 1]; Bc += sd[o + 2]; n++; }
-      R /= n; G /= n; Bc /= n;
-      const lum = (R * .3 + G * .59 + Bc * .11) / 255;
-      const j = 0.8 + 0.45 * (0.5 + 0.5 * Math.sin(r * 0.9) * Math.sin(r * 0.31 + 1.7));   // softly ragged, row by row
-      for (let i = 0; i < BW; i++) {
-        const o = (r * BW + i) * 4;
-        px[o] = R; px[o + 1] = G; px[o + 2] = Bc;
-        px[o + 3] = 255 * Math.max(0, Math.min(1, (1.15 - lum) * 1.9 * j - Math.pow(i / BW, 1.3) * 1.6));
-      }
-    }
-    x.putImageData(d, X1, 0);
-    if (!smearEl.__url) smearEl.__url = 'url(' + c.toDataURL('image/png') + ')';
-    smearEl.style.backgroundImage = smearEl.__url;
-    smearEl.style.backgroundSize = (nw - xmin) * sc + 'px ' + ch + 'px';
-    smearEl.style.backgroundPosition = (cx + xmin * sc) + 'px ' + cy + 'px';
-  }
   const SW = Math.ceil(W / 2), SH = Math.ceil(H / 2);
-  const sm = document.createElement('canvas'); sm.width = SW; sm.height = SH;
-  const sx = sm.getContext('2d', { willReadFrequently: true });
-  sx.drawImage(img, cx * dpr / 2, cy * dpr / 2, cw * dpr / 2, ch * dpr / 2);
-  let pix; try { pix = sx.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
+  let pix = null;
+  if (!three) {      // fallback only: the photo's pixels for the still grain
+    const sm = document.createElement('canvas'); sm.width = SW; sm.height = SH;
+    const sx = sm.getContext('2d', { willReadFrequently: true });
+    sx.drawImage(img, cx * dpr / 2, cy * dpr / 2, cw * dpr / 2, ch * dpr / 2);
+    try { pix = sx.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
+  }
   const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const textFade = innerWidth >= 810 ? (u => 1 - 0.92 * smooth01((u - 0.54) / 0.12)) : null;   // keep the text column almost clean
-  if (glProg) {   // live grain: upload the photo once, the shader does the rest every frame
-    glc.width = GW; glc.height = GH * 2; gl.viewport(0, 0, GW, GH * 2);
-    gl.bindTexture(gl.TEXTURE_2D, glTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sm);
-    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.uniform1i(glU.uPhoto, 0); gl.uniform2f(glU.uG, GW, GH); gl.uniform2f(glU.uS, SW, SH);
-    gl.uniform1f(glU.uSplit, Math.floor(splitX())); gl.uniform1f(glU.uFade, textFade ? 1 : 0);
+  if (three) {   // upload the photo once; the shader does the rest every frame
+    if (!U.uPhoto.value) { const t = new THREE.Texture(img); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; U.uPhoto.value = t; }
+    U.uRes.value = [W, H]; U.uDpr.value = dpr; U.uImg.value = [cx, cy, cw, ch];
+    U.uSplit.value = splitX(); U.uFade.value = textFade ? 1 : 0; U.uPhone.value = phone ? 1 : 0;
+    U.uDotsO.value = phone ? 0.34 : 1; U.uHB.value = innerHeight;
     glDraw(performance.now()); glReady = true;
-  } else {        // no WebGL2 or reduced motion: one still grain, as before
+  } else {        // no WebGL2: one still grain, the colour photo as a CSS layer
     for (const c of [light2d, dark2d]) { c.width = GW; c.height = GH; }
     const nz = blurNoise(GW, GH, 1);
     makeGrain(light2d, GW, GH, pix, SW, SH, nz, d => c01(d * 1.1 - 0.04), [118, 109, 97], textFade);
@@ -1225,29 +1198,31 @@ function build() {
 let brushLive = false;   // the brush ribbon only costs work while one is on screen
 function render() {
   if (!ready) return;
-  ctx.clearRect(0, 0, W, H);
-  ctx.imageSmoothingEnabled = true; drawGrain(ctx, 0);
-  if (!brushLive) return;
-  let any = false;
-  const md = mctx.createImageData(FW, FH), m = md.data;
-  for (let gy = 0; gy < FH; gy++) for (let gx = 0; gx < FW; gx++) {
-    const i = gy * FW + gx;
-    let a;
-    if ((gx + 0.5) * cell < splitDev) { const f = field[i]; if (f < 0.01) continue; a = f > 0.42 + (noise[i] - 0.5) * 0.3 ? 1 : 0; }   // colour side: ribbon with torn, ragged edges
-    else { const f = field[i]; if (f < 0.05) continue; a = smooth01((f - 0.12) / 0.3); if (!a) continue; }                    // dotted side: the same ribbon as darker grain, softer edges
-    if (a) { m[i * 4 + 3] = a * 255; any = true; }
+  if (!three) {                                   // fallback: still grain, no brush
+    ctx.clearRect(0, 0, W, H); ctx.drawImage(light2d, 0, 0, W, H); return;
   }
-  if (!any) { brushLive = false; return; }
-  mctx.putImageData(md, 0, 0);
-  tctx.globalCompositeOperation = 'copy';
-  tctx.imageSmoothingEnabled = true; drawGrain(tctx, 1);
-  tctx.globalCompositeOperation = 'destination-in';
-  tctx.imageSmoothingEnabled = true;
-  tctx.drawImage(mask, 0, 0, FW * cell, FH * cell);
-  ctx.drawImage(tmp, 0, 0);
-  // dotted side: lay the dark grain a second time so the band reads clearly darker than the paper grain
-  ctx.save(); ctx.beginPath(); ctx.rect(splitDev, 0, W - splitDev, H); ctx.clip();
-  ctx.globalAlpha = 0.85; ctx.drawImage(tmp, 0, 0); ctx.restore();
+  if (brushLive) {
+    if (!maskTex || maskTex.image.width !== FW || maskTex.image.height !== FH) {
+      maskData = new Uint8Array(FW * FH);
+      maskTex = new THREE.DataTexture(maskData, FW, FH, THREE.RedFormat, THREE.UnsignedByteType);
+      maskTex.minFilter = maskTex.magFilter = THREE.LinearFilter; maskTex.flipY = false;
+      U.uMask.value = maskTex; U.uMaskSize.value = [FW * cell, FH * cell];
+    }
+    let any = false;
+    for (let gy = 0; gy < FH; gy++) for (let gx = 0; gx < FW; gx++) {
+      const i = gy * FW + gx, f = field[i];
+      let a = 0;
+      if (f >= 0.01) {
+        if ((gx + 0.5) * cell < splitDev) a = f > 0.42 + (noise[i] - 0.5) * 0.3 ? 1 : 0;   // colour side: ribbon with torn, ragged edges
+        else if (f >= 0.05) a = smooth01((f - 0.12) / 0.3);                                  // dotted side: softer edges
+      }
+      maskData[i] = a * 255; if (a) any = true;
+    }
+    maskTex.needsUpdate = true;
+    U.uBrush.value = any ? 1 : 0;
+    if (!any) brushLive = false;
+  }
+  glDraw(performance.now());
 }
 function splatInto(fld, x, y, amt, radius, cap) {
   const R = radius * dpr, r2 = R * R / 2, cx = x * dpr, cy = y * dpr;
@@ -1295,7 +1270,7 @@ document.addEventListener('pointerleave', () => { last = null; });
 (function live() {   // redraw the grain every frame (paused when the tab is hidden or the portrait is scrolled away)
   const tick = now => {
     requestAnimationFrame(tick);
-    if (!ready || !glReady || document.hidden || (window.__ptEmbed && !window.__ptShown) || (scrollY > innerHeight * 1.2 && innerWidth >= 810)) return;
+    if (!ready || !three || document.hidden || (window.__ptEmbed && !window.__ptShown) || (scrollY > innerHeight * 1.2 && innerWidth >= 810)) return;
     glDraw(now);
     if (!raf) render();
   };
@@ -1327,10 +1302,11 @@ document.addEventListener('pointerleave', () => { last = null; });
   let q = 0;
   const upd = () => {
     q = 0;
-    if (innerWidth >= 810) { colorEl.style.removeProperty('--hb'); colorEl.style.removeProperty('--color-o'); return; }
+    if (innerWidth >= 810) { U.uHB.value = 1e5; U.uColorO.value = 1; colorEl.style.removeProperty('--hb'); colorEl.style.removeProperty('--color-o'); return; }
     const b = hero.getBoundingClientRect().bottom, p = Math.min(1, Math.max(0, 1 - b / innerHeight));
-    colorEl.style.setProperty('--hb', Math.max(0, b) + 'px');
-    colorEl.style.setProperty('--color-o', (1 - 0.45 * p).toFixed(3));
+    colorEl.style.setProperty('--hb', Math.max(0, b) + 'px'); U.uHB.value = Math.max(0, b);
+    colorEl.style.setProperty('--color-o', (1 - 0.45 * p).toFixed(3)); U.uColorO.value = 1 - 0.45 * p;
+    if (window.__ptFreeze !== true && three && !raf) glDraw(performance.now());
   };
   addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(upd); }, { passive: true });
   addEventListener('resize', upd); upd();
@@ -1394,8 +1370,10 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   const phone = vw < 810;
   const split0 = splitX();
   const FW = EYES_CROP.w * 0.62, FH = EYES_CROP.h * 2.4, FX = EYES_CROP.x + EYES_CROP.w / 2, FY = EYES_CROP.y + EYES_CROP.h * 0.62;   // the face, in photo px
-  smearEl.style.transform = 'none';
-  cv.style.transition = 'opacity .35s ease'; cv.style.opacity = '1';   // phone keeps its dots faint behind the text; the strip needs them full
+  if (!three) return done(false);
+  if (phone && window.gsap) gsap.to(U.uDotsO, { value: 1, duration: 0.35, ease: 'power1.out' }); else U.uDotsO.value = 1;   // the strip needs the dots full
+  // the rectangle cut, given on screen, is applied in the portrait layer's own coordinates
+  const clipTo = (L, T, R, B, Tx, Ty, S) => { U.uClip.value = [(L - Tx) / S, (T - Ty) / S, (R - Tx) / S, (B - Ty) / S]; };
   tilt.style.transformOrigin = '0 0';
   const ease = t => 1 - Math.pow(1 - t, 4);   // GSAP power4.out: a quick start and a long soft settle, as in the reference
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -1407,7 +1385,7 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
     // the dots sweep across the colour half in the first part, so the whole face ends up dotted like the strip
     if (phone) {
       const sp = split0 * (1 - Math.min(1, p / 0.45));
-      if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); }
+      U.uSplit.value = sp;
       return phoneStep(now, p, tt);
     }
     /* About -> Contacts (Contacts -> About plays the same thing backwards):
@@ -1416,40 +1394,21 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
        3. the rectangle moves to its place on Contacts. Each part eases in and out, so the hand-overs are seamless. */
     const seg = (x0, x1) => Math.min(1, Math.max(0, (p - x0) / (x1 - x0)));
     const io = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;          // power2.inOut
-    const W1 = io(seg(0, 0.34)), U = io(seg(0.24, 0.66)), V = io(seg(0.6, 1));
+    const W1 = io(seg(0, 0.34)), Sh = io(seg(0.24, 0.66)), V = io(seg(0.6, 1));
     const sp = lerp(split0, -12, W1);
-    colorEl.style.setProperty('--split', sp + 'px');
-    if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); }
+    U.uSplit.value = sp;
     // the eyes stay put while the picture shrinks, then travel to the strip
     const Fc = window.__face, eu = map.cx + Fc.ex * map.sc, ev = map.cy + Fc.ey * map.sc;
     const dX = (T0x + S0 * eu) - (T1x + S1 * eu), dY = (T0y + S0 * ev) - (T1y + S1 * ev);
-    const S = lerp(S0, S1, U), Tx = lerp(T0x, T1x + dX, U) - dX * V, Ty = lerp(T0y, T1y + dY, U) - dY * V;
+    const S = lerp(S0, S1, Sh), Tx = lerp(T0x, T1x + dX, Sh) - dX * V, Ty = lerp(T0y, T1y + dY, Sh) - dY * V;
     tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
-    const L = lerp(0, box.L + dX, U) - dX * V, R = lerp(vw, box.L + box.W + dX, U) - dX * V;
-    const T = lerp(0, box.T + dY, U) - dY * V, Bo = lerp(vh, box.T + box.H + dY, U) - dY * V;
-    stage.style.clipPath = `inset(${T}px ${vw - R}px ${vh - Bo}px ${L}px)`;
-    smearEl.style.opacity = '0';
+    const L = lerp(0, box.L + dX, Sh) - dX * V, R = lerp(vw, box.L + box.W + dX, Sh) - dX * V;
+    const T = lerp(0, box.T + dY, Sh) - dY * V, Bo = lerp(vh, box.T + box.H + dY, Sh) - dY * V;
+    clipTo(L, T, R, Bo, Tx, Ty, S);
     if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
   };
   /* phone, from the reference's phone recording (20 fps): the picture's bottom edge rises up the screen,
      then the picture shrinks toward the top strip while the colour turns into dots from the bottom up */
-  /* desktop, Contacts -> About (reference, 30 fps): the strip grows back to the full dotted face in ~0.15 s,
-     then the colour wipes in from the left with a streaky edge until it reaches the middle of the face */
-  const revStep = (now, tt) => {
-    const a = ease(Math.min(1, tt / 0.24));
-    const S = lerp(S1, S0, a), Tx = lerp(T1x, T0x, a), Ty = lerp(T1y, T0y, a);
-    tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
-    stage.style.clipPath = `inset(${lerp(box.T, 0, a)}px ${lerp(vw - box.L - box.W, 0, a)}px ${lerp(vh - box.T - box.H, 0, a)}px ${lerp(box.L, 0, a)}px)`;
-    const w = ease(Math.min(1, Math.max(0, (tt - 0.22) / 0.72)));
-    const wipe = split0 * w;
-    if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(wipe)); }
-    const clip = `inset(0 ${Math.max(0, vw - wipe)}px 0 0)`;
-    smearEl.style.clipPath = clip; smearEl.style.opacity = '0';   // sharp colour wipes in, no smudge
-    colorEl.style.opacity = tt < 0.22 ? '0' : Math.min(1, w * 1.4).toFixed(3);
-    colorEl.style.zIndex = '2';
-    colorEl.style.clipPath = clip;
-    if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
-  };
   const phoneStep = (now, p, tt) => {
     const a = ease(Math.min(1, p / 0.5));                    // bottom edge rises
     const g = ease(Math.max(0, (p - 0.3) / 0.7));            // shrink + slide into the strip
@@ -1457,11 +1416,11 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
     tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
     const mid = { L: 0, R: vw, T: 0, B: lerp(vh, vh * 0.6, a) };
     const L = lerp(mid.L, box.L, g), R = lerp(mid.R, box.L + box.W, g), T = lerp(mid.T, box.T, g), Bo = lerp(mid.B, box.T + box.H, g);
-    stage.style.clipPath = `inset(${T}px ${vw - R}px ${vh - Bo}px ${L}px)`;
+    clipTo(L, T, R, Bo, Tx, Ty, S);
     // colour -> dots, a soft line sweeping from the box's bottom to its top (in the layer's own coordinates)
     const w = ease(Math.min(1, Math.max(0, (p - 0.3) / 0.5)));
     const lineY = lerp(Bo + 60, T - 20, w);
-    colorEl.style.setProperty('--hb', ((lineY - Ty) / S) + 'px');
+    U.uHB.value = (lineY - Ty) / S;
     if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
   };
   if (window.gsap && window.__ptP == null) {        // one GSAP tween drives every frame of the move
@@ -1485,10 +1444,10 @@ window.__restoreMorph = () => {
   window.__ptFreeze = false;
   const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
   stage.style.clipPath = ''; tilt.style.removeProperty('transform'); tilt.style.transformOrigin = '';
-  smearEl.style.opacity = ''; smearEl.style.transform = ''; smearEl.style.clipPath = ''; smearClip.style.webkitMaskImage = ''; smearClip.style.maskImage = '';
-  colorEl.style.removeProperty('--split'); window.__lenis && window.__lenis.start();
-  colorEl.style.filter = ''; colorEl.style.opacity = ''; colorEl.style.removeProperty('--hb'); colorEl.style.zIndex = ''; colorEl.style.clipPath = ''; colorEl.style.webkitMaskImage = ''; colorEl.style.maskImage = ''; cv.style.opacity = ''; cv.style.transition = '';
-  if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(splitX())); glDraw(performance.now()); if (!raf) render(); }
+  window.__lenis && window.__lenis.start();
+  U.uClip.value = [-1e5, -1e5, 1e5, 1e5]; U.uSplit.value = splitX(); U.uDotsO.value = innerWidth < 810 ? 0.34 : 1;
+  if (innerWidth < 810) { const hb = document.querySelector('.hero').getBoundingClientRect().bottom; U.uHB.value = Math.max(0, hb); }
+  glDraw(performance.now());
 };
 img.onload = build; img.src = PHOTO;
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });

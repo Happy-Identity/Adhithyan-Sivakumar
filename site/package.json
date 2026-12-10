@@ -5,19 +5,22 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "publish-site": "next build && node scripts/publish.mjs"
+    "publish-site": "next build && node scripts/publish.mjs",
+    "vendor": "esbuild scripts/three-entry.js --bundle --minify --format=iife --global-name=THREE --outfile=public/p/vendor/three.min.js && cp node_modules/gsap/dist/gsap.min.js node_modules/lenis/dist/lenis.min.js node_modules/lenis/dist/lenis.css public/p/vendor/"
   },
   "dependencies": {
     "gsap": "^3.15.1",
     "lenis": "^1.3.30",
     "next": "^16.5.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3"
   }
 }

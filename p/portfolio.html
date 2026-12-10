@@ -180,10 +180,10 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="transitions.css?v=mxhnmi98">
-<script src="transitions.js?v=mxhnmi98"></script>
-<script src="vendor/gsap.min.js?v=mxhnmi98"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhnmi98">
+<link rel="stylesheet" href="transitions.css?v=mxhnshs4">
+<script src="transitions.js?v=mxhnshs4"></script>
+<script src="vendor/gsap.min.js?v=mxhnshs4"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhnshs4">
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
@@ -710,7 +710,7 @@ function fill(pi) {
   const fit = p.a < 1.6 ? 'fit-h' : 'fit-w';           // the frame is 1.6:1; tall pieces fill its height, wide ones its width
   const wrap = inner => '<figure class="mframe" style="--bg:url(work/' + p.slug + '-cover.jpg)">' + inner + '</figure>';
   const film = wrap('<video class="film ' + fit + '" src="work/' + p.slug + '-film.mp4" poster="work/' + p.slug + '-cover.jpg" controls playsinline preload="metadata" controlslist="nodownload noplaybackrate" disablepictureinpicture disableremoteplayback oncontextmenu="return false" aria-label="' + p.title + ' — film"></video>');
-  const imgs = [film].concat([1, 2, 3].map(n => wrap('<img class="' + fit + '" alt="' + p.title + ' — still ' + n + '" src="work/' + p.slug + '-' + n + '.jpg" draggable="false" oncontextmenu="return false">')));
+  const imgs = [film];   // just the film: no extra pictures
   media.innerHTML = imgs.join('');
   panel.querySelector('.panel-media').innerHTML = imgs.join('');
   panel.querySelector('.count').textContent = String(pi + 1).padStart(2, '0') + ' / ' + String(PROJECTS.length).padStart(2, '0');
@@ -887,7 +887,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   addEventListener('pointerup', () => cur.classList.remove('is-down'));
 }
 </script>
-<script src="vendor/lenis.min.js?v=mxhnmi98"></script>
-<script src="smooth.js?v=mxhnmi98"></script>
+<script src="vendor/lenis.min.js?v=mxhnshs4"></script>
+<script src="smooth.js?v=mxhnshs4"></script>
 </body>
 </html>

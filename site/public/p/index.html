@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact — Adhithyan Sivakumar</title>
+<meta name="claude:search" content="A contact page for a 2D and motion animator's portfolio, on warm beige paper with a dark lens vignette. A dot-drawn portrait darkens like ink around the cursor, big glowing red links lead to Telegram, Instagram, LinkedIn and email, and a form with cycling reply-to examples collects project enquiries.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet studio note, warm and tactile
+   IDEA: a printed contact card under a camera lens
+   PICTURE: stippled ink portrait that reacts to the cursor
+   COLOUR and TYPE: paper beige, ink brown, signal red; Outfit + Manrope
+   LAYOUT: one centred 920px column, framed boxes with corner crosses */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:root {
+  --paper: #d8ccb2;
+  --ink: #342d26;
+  --ink-muted: rgba(52, 45, 38, 0.62);
+  --line: rgba(52, 45, 38, 0.28);
+  --red: #b2341f;
+  --button: #211c18;
+  --button-text: #e9dfc9;
+  --font-body: "Manrope", system-ui, sans-serif;
+  --font-display: "Outfit", system-ui, sans-serif;
+  --content: 920px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: var(--red);
+  color: var(--paper);
+}
+
+/* ---------- Page chrome ---------- */
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  box-shadow:
+    inset 0 0 160px 30px rgba(40, 30, 18, 0.55),
+    inset 0 0 40px 6px rgba(40, 30, 18, 0.35);
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 26px 24px 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  position: relative;
+  z-index: 3;
+}
+
+.topbar a {
+  text-decoration: none;
+  color: var(--ink-muted);
+  transition: color 0.2s ease;
+}
+
+.topbar a:hover,
+.topbar a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.topbar nav {
+  display: flex;
+  gap: 6px;
+}
+
+.main {
+  width: 100%;
+  max-width: calc(var(--content) + 48px);
+  margin: 0 auto;
+  padding: 72px 24px 40px;
+}
+
+/* ---------- Meta row ---------- */
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+/* ---------- Framed boxes with corner crosses ---------- */
+
+.framed {
+  position: relative;
+  border: 1px solid var(--line);
+}
+
+.cross {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+}
+
+.cross::before,
+.cross::after {
+  content: "";
+  position: absolute;
+  background: var(--ink);
+}
+
+.cross::before {
+  left: 6px;
+  top: 0;
+  width: 1px;
+  height: 13px;
+}
+
+.cross::after {
+  top: 6px;
+  left: 0;
+  width: 13px;
+  height: 1px;
+}
+
+.cross.tl { left: -7px; top: -7px; }
+.cross.tr { right: -7px; top: -7px; }
+.cross.bl { left: -7px; bottom: -7px; }
+.cross.br { right: -7px; bottom: -7px; }
+
+/* message box: the crosses sit on the corners; clicking inside moves them ~7px out diagonally, and back on blur
+   (as on the reference; same on phone) */
+.message > .cross { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.message:focus-within > .cross.tl { transform: translate(-7px, -7px); }
+.message:focus-within > .cross.tr { transform: translate(7px, -7px); }
+.message:focus-within > .cross.bl { transform: translate(-7px, 7px); }
+.message:focus-within > .cross.br { transform: translate(7px, 7px); }
+@media (prefers-reduced-motion: reduce) { .message > .cross { transition: none; } }
+
+.portrait {
+  height: 240px;
+}
+
+.portrait-inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* ---------- Social words ---------- */
+
+.social {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 0 0;
+  margin: 0;
+  list-style: none;
+}
+
+.social a {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 58px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--red);
+  text-decoration: none;
+  text-shadow: 0 0 14px rgba(178, 52, 31, 0.45);
+  transition: color 0.45s ease, text-shadow 0.45s ease;
+  display: inline-block;
+}
+
+.social a:hover,
+.social a:focus-visible {
+  color: #1f1a16;
+  text-shadow: 0 0 14px rgba(178, 52, 31, 0);
+  transition-duration: 0.2s;
+  outline: none;
+}
+
+/* ---------- Form ---------- */
+
+.form {
+  padding-top: 128px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  border-bottom: 1px solid var(--line);
+  transition: border-color 0.2s ease;
+}
+
+.field:focus-within {
+  border-color: var(--ink);
+}
+
+.field.name {
+  flex: 1;
+}
+
+.field.reply {
+  flex: 2;
+  gap: 14px;
+}
+
+.field-label {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.divider {
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+  flex-shrink: 0;
+}
+
+.input-wrap {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.input {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  caret-color: var(--red);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+/* Cycling placeholder */
+
+.cycling {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  transition: opacity 0.18s ease;
+}
+
+.cycling.hidden {
+  opacity: 0;
+}
+
+.cycling span {
+  display: inline-block;
+  white-space: pre;
+}
+
+@keyframes cpIn {
+  from { opacity: 0; filter: blur(6px); transform: translateY(1px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+
+@keyframes cpOut {
+  from { opacity: 1; filter: blur(0); }
+  to { opacity: 0; filter: blur(6px); }
+}
+
+/* Message box */
+
+.message {
+  margin-top: 24px;
+  background: rgba(255, 250, 238, 0.12);
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+}
+
+.message-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 24px 0;
+  position: relative;
+  z-index: 1;
+}
+
+.message-label {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.textarea {
+  flex: 1;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  resize: none;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  caret-color: var(--red);
+  min-height: 170px;
+  padding: 0 0 22px;
+}
+
+.rec-buttons {
+  display: flex;
+  gap: 24px;
+  flex-shrink: 0;
+  padding-right: 4px;
+}
+
+.rec-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 5px 12px;
+  margin: -5px -12px;
+  border-radius: 999px;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.rec-btn:hover,
+.rec-btn:focus-visible {
+  color: var(--ink);
+  background: rgba(52, 45, 38, 0.08);
+  outline: none;
+}
+
+.rec-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rec-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Recorder panel */
+
+.recorder {
+  margin: 0 24px 22px;
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recorder-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.rec-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.levels {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  flex: 1;
+  max-width: 320px;
+}
+
+.levels span {
+  flex: 1;
+  background: var(--ink);
+  border-radius: 1px;
+  min-height: 2px;
+  transition: height 0.08s linear;
+}
+
+.text-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  padding: 0;
+}
+
+.text-btn:hover {
+  color: var(--red);
+  text-decoration-color: var(--red);
+}
+
+.video-preview {
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #1c1814;
+  border-radius: 2px;
+  display: block;
+}
+
+.audio-preview {
+  width: 100%;
+  max-width: 420px;
+}
+
+.consent a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.consent a:hover {
+  color: var(--red);
+  text-decoration-color: var(--red);
+}
+
+.hint,
+.consent,
+.form-error {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink-muted);
+  margin: 0;
+}
+
+.form-error {
+  color: var(--red);
+}
+
+.submit {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  height: 84px;
+  background: var(--button);
+  color: var(--button-text);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  border-radius: 2px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(33, 28, 24, 0.25), 0 6px 16px rgba(33, 28, 24, 0.12);
+  transition: background-color 0.25s ease, opacity 0.2s ease;
+}
+
+.submit:hover:not(:disabled) {
+  background: var(--red);
+}
+
+.submit:active:not(:disabled) {
+  background: #3b1d16;
+  transition-duration: 0.08s;
+}
+
+.submit:disabled {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.submit.error {
+  background: var(--red);
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 72px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.footer a {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.footer a:hover {
+  color: var(--red);
+  text-decoration-color: var(--red);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Tablet ---------- */
+
+@media (max-width: 1199.98px) {
+  .main { padding-top: 64px; }
+  .portrait { height: 200px; }
+  .social a { font-size: 44px; }
+  .form { padding-top: 96px; }
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 809.98px) {
+  .topbar {
+    flex-direction: column;
+    gap: 6px;
+    padding: 22px 20px 0;
+  }
+  .main { padding: 48px 20px 32px; }
+  .portrait { height: 150px; }
+  .social {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding-top: 20px;
+  }
+  .social a { font-size: 52px; }
+  .form { padding-top: 64px; }
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .field-label { font-size: 18px; }
+  .message-head {
+    flex-direction: column-reverse;
+    padding: 18px 18px 0;
+    gap: 12px;
+  }
+  .rec-buttons { align-self: flex-end; }
+  .message-label { width: 100%; }
+  .textarea { min-height: 140px; }
+  .recorder { margin: 0 18px 18px; }
+  .submit { height: 68px; }
+  .footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding-top: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cycling span { animation: none !important; }
+  .rec-dot { animation: none; }
+}
+
+/* ---------- Privacy page ---------- */
+
+.privacy {
+  max-width: calc(680px + 48px);
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.privacy h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 58px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--red);
+  text-shadow: 0 0 14px rgba(178, 52, 31, 0.45);
+  margin: 0 0 40px;
+}
+
+.privacy a {
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.privacy a:hover {
+  color: var(--red);
+}
+
+.preview-note{font-size:14px;font-weight:500;color:var(--ink-muted);margin:0}
+.preview-note strong{color:var(--ink);font-weight:600}
+input[type=file]{display:none}
+.recorder[hidden]{display:none}
+/* custom cursor */
+.has-cur, .has-cur * { cursor: none; }
+.has-cur input, .has-cur textarea { cursor: text; }
+.cur { position: fixed; inset: 0 auto auto 0; pointer-events: none; z-index: 100; opacity: 0; transition: opacity .2s ease; }
+.cur.is-visible { opacity: 1; }
+.cur-cross, .cur-ring { position: fixed; left: 0; top: 0; will-change: transform; }
+.cur-cross::before, .cur-cross::after { content: ""; position: absolute; background: var(--ink); transition: background-color .2s ease, opacity .15s ease; }
+.cur-cross::before { left: -0.5px; top: -7px; width: 1px; height: 14px; }
+.cur-cross::after { top: -0.5px; left: -7px; width: 14px; height: 1px; }
+.cur-ring::before { content: ""; position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--red); transform: scale(.2); opacity: 0; transition: transform .35s cubic-bezier(.22,1,.36,1), opacity .25s ease, border-color .2s ease; }
+.cur.is-hot .cur-ring::before { transform: scale(1); opacity: 1; }
+.cur.is-hot.is-down .cur-ring::before { transform: scale(.75); }
+.cur.on-dark .cur-cross::before, .cur.on-dark .cur-cross::after { background: var(--button-text); }
+.cur.on-dark .cur-ring::before { border-color: var(--button-text); }
+.cur.is-text .cur-cross { opacity: 0; }
+@media (hover: none), (pointer: coarse) { .cur { display: none; } }
+
+
+/* ---------- TV-screen frame (rounded dark corners + heavy edge vignette) ---------- */
+
+.vignette {
+  inset: 3px;
+  border-radius: 34px;
+  box-shadow:
+    0 0 0 60px #0d0b08,
+    inset 0 0 130px 36px rgba(30, 21, 12, 0.62),
+    inset 0 0 26px 6px rgba(18, 12, 7, 0.6);
+}
+
+/* ---------- Phone layout, matched to the reference ---------- */
+
+@media (max-width: 809.98px) {
+  .vignette {
+    inset: 2px;
+    border-radius: 22px;
+    box-shadow:
+      0 0 0 60px #0d0b08,
+      inset 0 64px 38px -18px rgba(12, 9, 6, 0.94),
+      inset 0 -50px 36px -20px rgba(12, 9, 6, 0.85),
+      inset 0 0 70px 20px rgba(18, 12, 7, 0.78),
+      inset 0 0 16px 4px rgba(0, 0, 0, 0.6);
+  }
+  .topbar {
+    flex-direction: row;
+    gap: 0;
+    padding: 20px 20px 0;
+    font-size: 13px;
+    z-index: 60;
+  }
+  .topbar nav { gap: 4px; }
+  .topbar a { color: rgba(246, 235, 211, 0.72); }
+  .topbar > a:first-child, .topbar a[aria-current="page"] { color: #f6ebd3; }
+  .main { padding: 40px 20px 32px; }
+  .meta { font-size: 14px; }
+  .portrait { height: 116px; }
+  .social {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 0;
+    padding-top: 12px;
+  }
+  .social li:nth-child(even) { text-align: right; }
+  .social a { font-size: 32px; }
+  .form { padding-top: 44px; gap: 14px; }
+  .field { height: 54px; }
+  .field-label, .input, .cycling { font-size: 18px; }
+  .message { margin-top: 12px; min-height: 0; }
+  .message-head {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 18px 16px 0;
+    gap: 12px;
+  }
+  .message-label { width: auto; }
+  .textarea { font-size: 17px; min-height: 104px; }
+  .rec-buttons { align-self: flex-start; gap: 14px; padding-right: 0; }
+  .rec-btn { padding: 4px 6px; margin: -4px -6px; }
+  .rec-btn svg { width: 19px; height: 19px; }
+  .rec-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hint { font-size: 14px; }
+  .submit { height: 52px; font-size: 16px; }
+  .consent, .form-error { font-size: 12px; }
+}
+
+/* ---------- Phone: sizes and spacing measured from the reference's phone screenshot (320px wide) ---------- */
+@media (max-width: 809.98px) {
+  .topbar { padding: 14px 16px 0; font-size: 10.5px; white-space: nowrap; }
+  .main { padding: 18px 16px 28px; }
+  .meta { font-size: 12px; padding-bottom: 8px; }
+  .clock { gap: 6px; }
+  .portrait { height: 94px; }
+  .social { display: grid; grid-template-columns: 1fr 1fr; flex-direction: initial; gap: 0; padding-top: 6px; }
+  .social li:nth-child(even) { text-align: right; }
+  .social a { font-size: 7.2vw; line-height: 1.5; letter-spacing: -0.03em; }
+  .form { padding-top: 14px; gap: 0; }
+  .row { gap: 0; }
+  .field, .field.name, .field.reply { height: 44px; flex: none; }
+  .field-label, .input, .cycling { font-size: 16px; }
+  .message { margin-top: 21px; }
+  .message-head { padding: 17px 12px 0 14px; gap: 10px; align-items: center; }
+  .textarea { font-size: 15px; min-height: 84px; }
+  .rec-buttons { gap: 18px; }
+  .rec-btn svg { width: 16px; height: 16px; }
+  .rec-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hint { font-size: 12px; margin-top: 10px; }
+  .submit { height: 42px; font-size: 15px; margin-top: 18px; }
+  .consent, .form-error { font-size: 10px; }
+  .consent { margin-top: 8px; }
+  .footer { font-size: 11px; padding-top: 44px; gap: 8px; }
+}
+
+/* ---------- CRT TV frame (drawn by script) ---------- */
+.vignette { display: none; }
+.tv { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; image-rendering: auto; }
+
+/* ---------- Fixed menu, part of the TV ---------- */
+html { scroll-behavior: auto; }
+.topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; }
+body:not(.about) { padding-top: 48px; }
+@media (max-width: 809.98px) { body:not(.about) { padding-top: 37px; } }
+</style>
+<link rel="stylesheet" href="transitions.css?v=1796901125">
+<script src="transitions.js?v=1796901125"></script>
+</head>
+<body>
+<header class="topbar">
+  <a href="#">Adhithyan Sivakumar</a>
+  <nav aria-label="Main"><a href="portfolio.html">Portfolio,</a><a href="about.html">About,</a><a href="index.html" aria-current="page">Contacts</a></nav>
+</header>
+
+<main class="main">
+  <div class="meta"><span>India</span><time class="clock" id="clock">&nbsp;</time></div>
+
+  <div class="framed portrait">
+    <div class="portrait-inner" id="portrait"><canvas id="stipple" role="img" aria-label="Portrait drawn in ink dots" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas></div>
+    <span class="cross tl"></span><span class="cross tr"></span><span class="cross bl"></span><span class="cross br"></span>
+  </div>
+
+  <ul class="social">
+    <li><a href="https://t.me/" target="_blank" rel="noopener noreferrer">Telegram</a></li>
+    <li><a href="https://instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
+    <li><a href="https://linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+    <li><a href="mailto:hello@example.com">Email</a></li>
+  </ul>
+
+  <form class="form" id="form" novalidate>
+    <div class="row">
+      <label class="field name"><span class="sr-only">Name</span><input class="input" name="name" placeholder="Name" autocomplete="name" maxlength="120"></label>
+      <label class="field reply">
+        <span class="field-label">Reply to</span><span class="divider"></span>
+        <span class="input-wrap"><input class="input" id="reply" name="replyTo" maxlength="200" aria-label="Reply to: email, Telegram, phone or profile link"><div class="cycling" id="cycling" aria-hidden="true"></div></span>
+      </label>
+    </div>
+
+    <div class="framed message" id="message">
+      <canvas id="speckle" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+      <span class="cross tl"></span><span class="cross tr"></span><span class="cross bl"></span><span class="cross br"></span>
+      <div class="message-head">
+        <label class="message-label"><span class="sr-only">Tell me about your project</span><textarea class="textarea" name="message" placeholder="Tell me about your project" maxlength="5000"></textarea></label>
+        <div class="rec-buttons">
+          <button type="button" class="rec-btn" id="voiceBtn"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" stroke="currentColor"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" stroke="currentColor" stroke-linecap="round"/></svg> <span class="rec-label">Voice</span></button>
+          <button type="button" class="rec-btn" id="videoBtn"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><circle cx="8" cy="8" r="2.5" stroke="currentColor"/></svg> <span class="rec-label">Video</span></button>
+          <input type="file" id="voiceFile" accept="audio/*" capture>
+          <input type="file" id="videoFile" accept="video/*" capture="user">
+        </div>
+      </div>
+      <div class="recorder" id="recorder" hidden></div>
+    </div>
+
+    <p class="hint">Write it, or tap Voice or Video to say it</p>
+    <button type="submit" class="submit" id="submit">Get in touch</button>
+    <p class="consent" id="consent">By sending, you agree to the <a href="privacy.html">privacy policy</a>.</p>
+  </form>
+
+  <footer class="footer"><span>© 2026 Adhithyan Sivakumar</span><a href="privacy.html">Privacy &amp; cookies</a></footer>
+</main>
+<div class="vignette" aria-hidden="true"></div>
+
+<script>
+{
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PORTRAIT = 'adhi-eyes.jpg';
+
+/* ---------- Live clock ---------- */
+const clock = document.getElementById('clock');
+const fmtTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' });
+const tickClock = () => { clock.textContent = fmtTime.format(new Date()); };
+tickClock(); setInterval(tickClock, 1000);
+
+/* ---------- Cycling reply-to examples ---------- */
+const words = ['linkedin.com/in/you', 'instagram.com/you', '@telegram', 'name@mail.com', '+91 98765 43210'];
+const cyc = document.getElementById('cycling');
+const reply = document.getElementById('reply');
+const STAGGER = 28, DUR = 420, HOLD = 1800;
+let wi = 0;
+function renderWord(phase) {
+  const w = words[wi];
+  cyc.textContent = '';
+  Array.from(w).forEach((ch, i) => {
+    const s = document.createElement('span');
+    s.textContent = ch;
+    s.style.animation = (phase === 'in' ? 'cpIn' : 'cpOut') + ' ' + DUR + 'ms cubic-bezier(.22,1,.36,1) ' + (i * STAGGER) + 'ms both';
+    cyc.appendChild(s);
+  });
+  return w.length * STAGGER + DUR;
+}
+function cycleIn() { const t = renderWord('in'); setTimeout(cycleOut, t + HOLD); }
+function cycleOut() { const t = renderWord('out'); setTimeout(() => { wi = (wi + 1) % words.length; cycleIn(); }, reduce ? 0 : t); }
+cycleIn();
+reply.addEventListener('input', () => cyc.classList.toggle('hidden', reply.value.length > 0));
+
+/* ---------- Grain portrait strip: soft clustered grain; the cursor darkens it like spreading ink ---------- */
+/* Soft clustered grain, measured from the reference: grey-beige specks that clump into
+   2–3 px clusters, low contrast on the paper. pix = RGBA of the photo at half size. */
+function smooth01(v) { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); }
+function blurNoise(W, H, r) {
+  let a = new Float32Array(W * H);
+  for (let i = 0; i < a.length; i++) a[i] = Math.random();
+  const b = new Float32Array(W * H), n = 2 * r + 1;
+  for (let pass = 0; pass < 1; pass++) {
+    for (let y = 0; y < H; y++) {                       // horizontal
+      let s = 0; const o = y * W;
+      for (let x = -r; x <= r; x++) s += a[o + Math.min(W - 1, Math.max(0, x))];
+      for (let x = 0; x < W; x++) {
+        b[o + x] = s / n;
+        s += a[o + Math.min(W - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < W; x++) {                       // vertical
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += b[Math.min(H - 1, Math.max(0, y)) * W + x];
+      for (let y = 0; y < H; y++) {
+        a[y * W + x] = s / n;
+        s += b[Math.min(H - 1, y + r + 1) * W + x] - b[Math.max(0, y - r) * W + x];
+      }
+    }
+  }
+  // stretch to 0..1 around the mean so the clusters have clear, soft shapes
+  let m = 0; for (let i = 0; i < a.length; i++) m += a[i]; m /= a.length;
+  let v = 0; for (let i = 0; i < a.length; i++) v += (a[i] - m) * (a[i] - m); const sd = Math.sqrt(v / a.length) || 1;
+  for (let i = 0; i < a.length; i++) { const z = 0.5 + (a[i] - m) / (sd * 2.8); a[i] = z < 0 ? 0 : z > 1 ? 1 : z; }
+  return a;
+}
+function makeGrain(canvas, W, H, pix, SW, SH, noise, tone, ink, fadeX) {
+  const t = canvas.getContext('2d');
+  const out = t.createImageData(W, H), o = out.data;
+  const P = [216, 204, 178];                          // paper
+  const sx = SW / W, sy = SH / H;
+  for (let y = 0; y < H; y++) {
+    const row = Math.min(SH - 1, (y * sy) | 0) * SW;
+    for (let x = 0; x < W; x++) {
+      const p = (row + Math.min(SW - 1, (x * sx) | 0)) * 4;
+      const al = pix[p + 3] / 255;
+      let l = (0.299 * pix[p] + 0.587 * pix[p + 1] + 0.114 * pix[p + 2]) / 255;
+      l = l * al + (1 - al);
+      let k = tone(1 - l);
+      if (fadeX) k *= fadeX(x / W);
+      const n = noise[y * W + x];
+      // the photo sets the grey level; the clustered noise mottles it into soft grain
+      let v = k < 0.03 ? 0 : k + (n - 0.5) * 0.62 * Math.min(1, k * 4);
+      v = v < 0 ? 0 : v > 1 ? 1 : v;
+      const i = (y * W + x) * 4;
+      o[i] = P[0] + (ink[0] - P[0]) * v; o[i + 1] = P[1] + (ink[1] - P[1]) * v; o[i + 2] = P[2] + (ink[2] - P[2]) * v; o[i + 3] = 255;
+    }
+  }
+  t.putImageData(out, 0, 0);
+}
+
+const P = { contrast: 1.1, brightness: 1.22, focusX: 50, focusY: 50, zoom: 1, edgeFade: 12, inkRadius: 150, inkFade: 2.2 };
+const pwrap = document.getElementById('portrait');
+const pc = document.getElementById('stipple');
+const pctx = pc.getContext('2d');
+const gLight = document.createElement('canvas'), gDark = document.createElement('canvas');
+const gTmp = document.createElement('canvas'), gtctx = gTmp.getContext('2d');
+const gMask = document.createElement('canvas'), gmctx = gMask.getContext('2d');
+let W = 0, H = 0, dpr = 1, field, FW = 0, FH = 0, cell = 10, ready = false, visible = true, sraf2 = 0;
+const ptr = { x: 0, y: 0, lx: null, ly: null, energy: 0 };
+const img = new Image();
+const smooth = v => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+function build() {
+  const r = pwrap.getBoundingClientRect();
+  if (!r.width || !r.height || !img.naturalWidth) return false;
+  dpr = Math.min(2, devicePixelRatio || 1);
+  W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
+  const GW = Math.round(W / dpr), GH = Math.round(H / dpr);   // grain at screen-pixel scale, smoothed when scaled up
+  for (const c of [pc, gTmp]) { c.width = W; c.height = H; }
+  for (const c of [gLight, gDark]) { c.width = GW; c.height = GH; }
+  const SW = Math.ceil(W / 2), SH = Math.ceil(H / 2);
+  const off = document.createElement('canvas'); off.width = SW; off.height = SH;
+  const o = off.getContext('2d', { willReadFrequently: true });
+  const ir = img.naturalWidth / img.naturalHeight, fr = SW / SH;
+  let dw, dh; if (ir > fr) { dh = SH * P.zoom; dw = dh * ir; } else { dw = SW * P.zoom; dh = dw / ir; }
+  o.fillStyle = '#fff'; o.fillRect(0, 0, SW, SH);
+  o.drawImage(img, (SW - dw) * P.focusX / 100, (SH - dh) * P.focusY / 100, dw, dh);
+  const raw = o.getImageData(0, 0, SW, SH);
+  const pix = raw.data;
+  for (let i = 0; i < pix.length; i += 4) {                 // contrast / brightness on the photo
+    for (let c = 0; c < 3; c++) { let v = pix[i + c] / 255; v = (v - 0.5) * P.contrast + 0.5 + (P.brightness - 1) * 0.5; pix[i + c] = Math.max(0, Math.min(255, v * 255)); }
+  }
+  const nz = blurNoise(GW, GH, 1);
+  const fade = u => smooth(Math.min(u, 1 - u) / (P.edgeFade / 100));
+  makeGrain(gLight, GW, GH, pix, SW, SH, nz, d => c01(d * 1.15), [118, 109, 97], fade);
+  makeGrain(gDark, GW, GH, pix, SW, SH, nz, d => d < 0.06 ? 0 : c01(0.14 + d * 1.2) * smooth01((d - 0.06) / 0.12), [96, 89, 80], fade);
+  cell = 10 * dpr; FW = Math.ceil(W / cell); FH = Math.ceil(H / cell); field = new Float32Array(FW * FH);
+  gMask.width = FW; gMask.height = FH;
+  ready = true; drawStrip(); return true;
+}
+function splat() {
+  if (ptr.lx === null) return;
+  const amt = Math.min(1, ptr.energy) * 0.22; ptr.energy *= 0.6;
+  if (amt < 0.002) return;
+  const R = P.inkRadius * dpr, r2 = 2 * R * R, cx = ptr.x * dpr, cy = ptr.y * dpr;
+  const x0 = Math.max(0, Math.floor((cx - R*2) / cell)), x1 = Math.min(FW - 1, Math.ceil((cx + R*2) / cell));
+  const y0 = Math.max(0, Math.floor((cy - R*2) / cell)), y1 = Math.min(FH - 1, Math.ceil((cy + R*2) / cell));
+  for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+    const ddx = (gx + .5) * cell - cx, ddy = (gy + .5) * cell - cy, i = gy * FW + gx;
+    const nv = field[i] + Math.exp(-(ddx*ddx + ddy*ddy) / r2) * amt; field[i] = nv > 1 ? 1 : nv;
+  }
+}
+function drawStrip() {
+  if (!ready) return 0;
+  pctx.clearRect(0, 0, W, H);
+  pctx.imageSmoothingEnabled = true; pctx.drawImage(gLight, 0, 0, W, H);
+  const md = gmctx.createImageData(FW, FH), m = md.data; let max = 0;
+  for (let i = 0; i < field.length; i++) { const f = field[i]; if (f > max) max = f; m[i * 4 + 3] = Math.min(255, f * 300); }
+  if (max > 0.003) {
+    gmctx.putImageData(md, 0, 0);
+    gtctx.globalCompositeOperation = 'copy'; gtctx.imageSmoothingEnabled = true; gtctx.drawImage(gDark, 0, 0, W, H);
+    gtctx.globalCompositeOperation = 'destination-in'; gtctx.imageSmoothingEnabled = true;
+    gtctx.drawImage(gMask, 0, 0, FW * cell, FH * cell);
+    pctx.drawImage(gTmp, 0, 0);
+  }
+  return max;
+}
+function stripLoop() {
+  const decay = Math.pow(0.01, 1 / P.inkFade / 60);
+  for (let i = 0; i < field.length; i++) field[i] *= decay;
+  splat();
+  const max = drawStrip();
+  sraf2 = (max > 0.003 || ptr.energy > 0.01) && visible ? requestAnimationFrame(stripLoop) : 0;
+}
+img.onload = () => { build(); };
+img.src = PORTRAIT;
+let rt; const pro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(build, 120); }); pro.observe(pwrap);
+const pio = new IntersectionObserver(e => { visible = e[0] ? e[0].isIntersecting : true; }); pio.observe(pwrap);
+if (!reduce) addEventListener('pointermove', e => {
+  if (!ready) return;
+  const r = pwrap.getBoundingClientRect();
+  // the dots are drifted and scaled by the 3D tilt, so brush where the cursor lands on them
+  const x = r.width / 2 + (e.clientX - r.left - r.width / 2 - ptilt.x) / ptilt.s;
+  const y = r.height / 2 + (e.clientY - r.top - r.height / 2 - ptilt.y) / ptilt.s;
+  if (ptr.lx !== null) ptr.energy = Math.min(1.5, ptr.energy + Math.hypot(x - ptr.lx, y - ptr.ly) / 60);
+  ptr.x = x; ptr.y = y; ptr.lx = x; ptr.ly = y;
+  if (!sraf2 && visible) sraf2 = requestAnimationFrame(stripLoop);
+}, { passive: true });
+
+/* ---------- Portrait 3D drift: the dots tilt gently against the mouse inside the frame, like the About page.
+   The dots are enlarged just enough that the tilt never uncovers an edge; on narrow screens they stay still. ---------- */
+const ptilt = { x: 0, y: 0, s: 1 };
+(function () {
+  const el = document.getElementById('stipple');
+  el.style.transformOrigin = '50% 50%'; el.style.willChange = 'transform';
+  const canTilt = !reduce && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const AX = 9, AY = 7, RX = 3, RY = 2.2, RZ = 0.3;   // drift (px) and tilt (deg) at full mouse offset
+  let on = false, tx = 0, ty = 0, cx = 0, cy = 0, run = 0;
+  const size = () => {
+    const w = pwrap.clientWidth, h = pwrap.clientHeight;
+    on = canTilt && w >= 600;
+    if (!on) { cx = cy = tx = ty = 0; ptilt.x = ptilt.y = 0; ptilt.s = 1; el.style.transform = 'none'; return; }
+    const rad = Math.PI / 180, edgeZ = (w / 2) * Math.sin(RY * rad);           // how far the near edge comes forward
+    const persp = 1 + edgeZ / (900 - edgeZ);                                     // its perspective growth
+    const needX = AX + (w / 2) * (persp - 1) + 2;
+    const needY = AY + (w / 2) * Math.sin(RZ * rad) + (h / 2) * (persp - 1) + (h / 2) * (1 - Math.cos(RX * rad)) + 2;
+    ptilt.s = 1 + Math.max(2 * needX / w, 2 * needY / h);
+    apply();
+  };
+  const apply = () => {
+    if (!on) return;
+    const X = -cx * AX, Y = -cy * AY;
+    ptilt.x = X; ptilt.y = Y;
+    el.style.transform = `perspective(900px) translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) rotateX(${(cy * RX).toFixed(3)}deg) rotateY(${(-cx * RY).toFixed(3)}deg) rotateZ(${(cx * RZ).toFixed(3)}deg) scale(${ptilt.s.toFixed(4)})`;
+  };
+  const step = () => {
+    cx += (tx - cx) * 0.055; cy += (ty - cy) * 0.055; apply();
+    run = on && Math.abs(tx - cx) + Math.abs(ty - cy) > 0.0004 ? requestAnimationFrame(step) : 0;
+  };
+  new ResizeObserver(size).observe(pwrap); size();
+  if (canTilt) addEventListener('pointermove', e => {
+    if (!on || e.pointerType === 'touch') return;
+    tx = Math.max(-1, Math.min(1, e.clientX / innerWidth * 2 - 1));
+    ty = Math.max(-1, Math.min(1, e.clientY / innerHeight * 2 - 1));
+    if (!run) run = requestAnimationFrame(step);
+  }, { passive: true });
+})();
+
+/* ---------- Message box speckle: faint dots that darken in a small trail behind the cursor ---------- */
+const box = document.getElementById('message');
+const sc = document.getElementById('speckle'), sctx = sc.getContext('2d');
+const SP = { density: 0.012, radius: 58, strength: 0.68, fade: 0.7 };
+let sW = 0, sH = 0, sdpr = 1, sx, sy, sa, sfield, sFW = 0, sFH = 0, scell = 8, sraf = 0, slast = null;
+function sbuild() {
+  const r = box.getBoundingClientRect(); sdpr = Math.min(2, devicePixelRatio || 1);
+  sW = Math.max(1, Math.round(r.width * sdpr)); sH = Math.max(1, Math.round(r.height * sdpr));
+  sc.width = sW; sc.height = sH;
+  const cnt = Math.round(r.width * r.height * SP.density);
+  sx = new Float32Array(cnt); sy = new Float32Array(cnt); sa = new Float32Array(cnt);
+  for (let i = 0; i < cnt; i++) { sx[i] = Math.random() * sW; sy[i] = Math.random() * sH; sa[i] = 0.07 + Math.random() * 0.12; }
+  scell = 8 * sdpr; sFW = Math.ceil(sW / scell); sFH = Math.ceil(sH / scell); sfield = new Float32Array(sFW * sFH);
+  sdraw();
+}
+function ssplat(x, y, amt) {
+  const R = SP.radius * sdpr, r2 = R * R / 2, cx = x * sdpr, cy = y * sdpr;
+  const x0 = Math.max(0, Math.floor((cx - R * 1.5) / scell)), x1 = Math.min(sFW - 1, Math.ceil((cx + R * 1.5) / scell));
+  const y0 = Math.max(0, Math.floor((cy - R * 1.5) / scell)), y1 = Math.min(sFH - 1, Math.ceil((cy + R * 1.5) / scell));
+  for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+    const dx = (gx + .5) * scell - cx, dy = (gy + .5) * scell - cy, i = gy * sFW + gx;
+    const v = sfield[i] + Math.exp(-(dx * dx + dy * dy) / r2) * amt; sfield[i] = v > 1 ? 1 : v;
+  }
+}
+function sdraw() {
+  sctx.clearRect(0, 0, sW, sH);
+  const base = Math.max(1, Math.round(1.1 * sdpr));
+  for (let i = 0; i < sx.length; i++) {
+    const k = sfield[Math.min(sFH - 1, (sy[i] / scell) | 0) * sFW + Math.min(sFW - 1, (sx[i] / scell) | 0)];
+    const a = Math.min(0.85, sa[i] + k * SP.strength);
+    sctx.fillStyle = 'rgba(52,45,38,' + a.toFixed(3) + ')';
+    const z = k > 0.35 ? base + 1 : base;
+    sctx.fillRect(sx[i] | 0, sy[i] | 0, z, z);
+  }
+}
+function sloop() {
+  const decay = Math.pow(0.02, 1 / (SP.fade * 60));
+  let max = 0;
+  for (let i = 0; i < sfield.length; i++) { sfield[i] *= decay; if (sfield[i] > max) max = sfield[i]; }
+  sdraw();
+  sraf = max > 0.004 ? requestAnimationFrame(sloop) : 0;
+}
+box.addEventListener('pointermove', e => {
+  if (reduce) return;
+  const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (slast) {
+    const d = Math.hypot(x - slast.x, y - slast.y), steps = Math.min(12, Math.ceil(d / 10));
+    for (let i = 1; i <= steps; i++) ssplat(slast.x + (x - slast.x) * i / steps, slast.y + (y - slast.y) * i / steps, 0.22);
+  } else ssplat(x, y, 0.3);
+  slast = { x, y };
+  if (!sraf) sraf = requestAnimationFrame(sloop);
+});
+box.addEventListener('pointerleave', () => { slast = null; });
+new ResizeObserver(sbuild).observe(box);
+
+/* ---------- Custom cursor: the frame's ink "+" ; a red ring grows over anything clickable ---------- */
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cur = document.createElement('div'); cur.className = 'cur'; cur.setAttribute('aria-hidden', 'true');
+  cur.innerHTML = '<span class="cur-ring"></span><span class="cur-cross"></span>';
+  document.body.appendChild(cur); document.documentElement.classList.add('has-cur');
+  const ring = cur.firstChild, cross = cur.lastChild;
+  let mx = -100, my = -100, rx = -100, ry = -100, craf = 0;
+  const follow = () => {
+    rx += (mx - rx) * (reduce ? 1 : 0.22); ry += (my - ry) * (reduce ? 1 : 0.22);
+    ring.style.transform = 'translate(' + rx + 'px,' + ry + 'px)';
+    craf = Math.abs(mx - rx) + Math.abs(my - ry) > 0.2 ? requestAnimationFrame(follow) : 0;
+  };
+  addEventListener('pointermove', e => {
+    mx = e.clientX; my = e.clientY;
+    cross.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
+    const t = e.target;
+    const text = t.closest && t.closest('input, textarea');
+    const hot = t.closest && t.closest('a, button, label.field, [role=button]');
+    cur.classList.toggle('is-text', !!text);
+    cur.classList.toggle('is-hot', !!hot && !text);
+    cur.classList.toggle('on-dark', !!(t.closest && t.closest('.submit')));
+    cur.classList.add('is-visible');
+    if (!craf) craf = requestAnimationFrame(follow);
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => cur.classList.remove('is-visible'));
+  addEventListener('pointerdown', () => cur.classList.add('is-down'));
+  addEventListener('pointerup', () => cur.classList.remove('is-down'));
+}
+
+/* ---------- Voice / Video recording ---------- */
+const rec = document.getElementById('recorder');
+const voiceBtn = document.getElementById('voiceBtn'), videoBtn = document.getElementById('videoBtn');
+const LIMIT = { voice: 180, video: 90 };
+const TYPES = { video: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'], voice: ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'] };
+const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && typeof MediaRecorder !== 'undefined';
+let note = null, mr = null, stream = null, timer = 0, meterRaf = 0, actx = null, startT = 0, cancelled = false;
+const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (text, fn) => { const b = el('button', 'text-btn', text); b.type = 'button'; b.addEventListener('click', fn); return b; };
+function setBusy(b) { voiceBtn.disabled = b; videoBtn.disabled = b; }
+function stopStream() {
+  clearInterval(timer); cancelAnimationFrame(meterRaf);
+  if (actx) { actx.close().catch(() => {}); actx = null; }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+}
+function clearNote() { if (note) URL.revokeObjectURL(note.url); note = null; rec.hidden = true; rec.textContent = ''; }
+function showError(msg) { rec.hidden = false; rec.textContent = ''; rec.append(el('p', 'form-error', msg)); }
+function showNote(blob, kind, label) {
+  if (note) URL.revokeObjectURL(note.url);
+  note = { blob, kind, url: URL.createObjectURL(blob) };
+  rec.hidden = false; rec.textContent = '';
+  const media = el(kind === 'video' ? 'video' : 'audio', kind === 'video' ? 'video-preview' : 'audio-preview');
+  media.src = note.url; media.controls = true; if (kind === 'video') media.playsInline = true;
+  const bar = el('div', 'recorder-bar');
+  const actions = el('span'); actions.style.cssText = 'display:flex;gap:16px';
+  actions.append(btn('Re-record', () => start(kind)), btn('Remove', clearNote));
+  bar.append(el('span', 'rec-status', (kind === 'video' ? 'Video' : 'Voice') + ' note · ' + label), actions);
+  rec.append(media, bar);
+}
+async function start(kind) {
+  if (!canRecord) { document.getElementById(kind === 'video' ? 'videoFile' : 'voiceFile').click(); return; }
+  clearNote(); setBusy(true); cancelled = false;
+  rec.hidden = false; rec.textContent = '';
+  const status = el('span', 'rec-status'); status.append(el('span', 'rec-dot'), document.createTextNode('Starting…'));
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(kind === 'video' ? { audio: true, video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } } : { audio: true });
+  } catch (err) {
+    setBusy(false);
+    showError(err && err.name === 'NotAllowedError' ? 'Please allow ' + (kind === 'video' ? 'camera and microphone' : 'microphone') + ' access to record.' : 'Couldn’t start the ' + (kind === 'video' ? 'camera' : 'microphone') + '.');
+    return;
+  }
+  rec.textContent = '';
+  if (kind === 'video') { const live = el('video', 'video-preview'); live.muted = true; live.autoplay = true; live.playsInline = true; live.srcObject = stream; rec.append(live); }
+  const bar = el('div', 'recorder-bar');
+  const statusText = document.createTextNode('Recording 0:00 / ' + fmt(LIMIT[kind]));
+  status.textContent = ''; status.append(el('span', 'rec-dot'), statusText);
+  const levels = el('span', 'levels'); const bars = [];
+  if (kind === 'voice') for (let i = 0; i < 28; i++) { const b = el('span'); b.style.height = '8%'; bars.push(b); levels.append(b); }
+  const actions = el('span'); actions.style.cssText = 'display:flex;gap:16px';
+  actions.append(btn('Stop', () => { if (mr && mr.state !== 'inactive') mr.stop(); }), btn('Cancel', () => { cancelled = true; if (mr && mr.state !== 'inactive') mr.stop(); else { stopStream(); clearNote(); setBusy(false); } }));
+  bar.append(status); if (kind === 'voice') bar.append(levels); bar.append(actions);
+  rec.append(bar);
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; actx = new AC();
+    const an = actx.createAnalyser(); an.fftSize = 256; actx.createMediaStreamSource(stream).connect(an);
+    const data = new Uint8Array(an.frequencyBinCount);
+    const tick = () => { an.getByteTimeDomainData(data); const step = Math.floor(data.length / 28);
+      bars.forEach((b, i) => { let pk = 0; for (let j = 0; j < step; j++) pk = Math.max(pk, Math.abs(data[i * step + j] - 128)); b.style.height = Math.max(8, Math.min(1, pk / 64) * 100) + '%'; });
+      meterRaf = requestAnimationFrame(tick); };
+    if (bars.length) tick();
+  } catch (e) {}
+  const mime = TYPES[kind].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const chunks = [];
+  mr = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 64000 }, kind === 'video' ? { videoBitsPerSecond: 1200000 } : {}));
+  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  mr.onstop = () => {
+    const secs = Math.round((performance.now() - startT) / 1000);
+    stopStream(); setBusy(false);
+    if (cancelled) { clearNote(); return; }
+    const blob = new Blob(chunks, { type: mr.mimeType || mime || (kind === 'video' ? 'video/webm' : 'audio/webm') });
+    if (!blob.size) { showError('Nothing was recorded. Please try again.'); return; }
+    showNote(blob, kind, fmt(secs));
+  };
+  startT = performance.now(); mr.start(1000);
+  timer = setInterval(() => { const s2 = Math.floor((performance.now() - startT) / 1000); statusText.textContent = 'Recording ' + fmt(s2) + ' / ' + fmt(LIMIT[kind]); if (s2 >= LIMIT[kind] && mr.state !== 'inactive') mr.stop(); }, 250);
+}
+voiceBtn.addEventListener('click', () => start('voice'));
+videoBtn.addEventListener('click', () => start('video'));
+for (const [input, kind] of [['voiceFile', 'voice'], ['videoFile', 'video']]) {
+  const inp = document.getElementById(input);
+  inp.addEventListener('change', () => { if (inp.files && inp.files[0]) showNote(inp.files[0], kind, inp.files[0].name); inp.value = ''; });
+}
+
+/* ---------- Submit ----------
+   Set CONTACT_EMAIL to your inbox to switch sending on. Messages (and voice/video notes as
+   attachments) are delivered by FormSubmit (formsubmit.co); the first message asks you to
+   confirm the address by email. */
+const CONTACT_EMAIL = '';
+const form = document.getElementById('form'), submit = document.getElementById('submit'), consent = document.getElementById('consent');
+const consentHTML = consent.innerHTML;
+const say = (msg, isError) => { consent.className = isError ? 'form-error' : 'consent'; consent.textContent = msg; };
+form.addEventListener('input', () => { if (consent.textContent !== '' && submit.textContent !== 'Sending…') { consent.className = 'consent'; consent.innerHTML = consentHTML; submit.textContent = 'Get in touch'; submit.classList.remove('error'); } });
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (mr && mr.state === 'recording') { say('Stop the recording first, then send.', true); return; }
+  const fd = new FormData(form);
+  const name = String(fd.get('name') || '').trim(), replyTo = String(fd.get('replyTo') || '').trim(), message = String(fd.get('message') || '').trim();
+  if (!name || !replyTo) { say('Please add your name and where I should reply.', true); return; }
+  if (!message && !note) { say('Tell me about your project — write it, or record a voice or video note.', true); return; }
+  if (!CONTACT_EMAIL) { say('Sending isn’t switched on yet. Please reach out through the links above.', true); return; }
+  submit.disabled = true; submit.textContent = 'Sending…';
+  try {
+    const out = new FormData();
+    out.append('Name', name); out.append('Reply to', replyTo); out.append('Message', message || '(voice/video note)');
+    out.append('_subject', 'New enquiry from ' + name); out.append('_template', 'table'); out.append('_captcha', 'false');
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) out.append('_replyto', replyTo);
+    if (note) {
+      if (note.blob.size > 10 * 1024 * 1024) throw new Error('That recording is too large to send. Please record a shorter one.');
+      const ext = (note.blob.type.includes('mp4') ? (note.kind === 'video' ? 'mp4' : 'm4a') : note.blob.type.includes('ogg') ? 'ogg' : 'webm');
+      out.append('attachment', new File([note.blob], note.kind + '-note.' + ext, { type: note.blob.type }));
+    }
+    const res = await fetch('https://formsubmit.co/ajax/' + encodeURIComponent(CONTACT_EMAIL), { method: 'POST', body: out, headers: { Accept: 'application/json' } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || String(data.success) === 'false') throw new Error('Couldn’t send right now. Please try again in a moment.');
+    submit.textContent = 'Thank you — I’ll reply soon'; submit.classList.remove('error');
+    form.reset(); clearNote(); cyc.classList.remove('hidden');
+    consent.className = 'consent'; consent.innerHTML = consentHTML;
+  } catch (err) {
+    submit.textContent = 'Try again'; submit.classList.add('error');
+    say(err && err.message ? err.message : 'Something went wrong. Please try again.', true);
+  } finally { submit.disabled = false; }
+});
+}
+</script>
+<script>
+/* ---------- CRT TV frame: rounded screen with soft black edges and corner shading ---------- */
+(function () {
+  const c = document.createElement('canvas');
+  c.className = 'tv'; c.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(c);
+  const ctx = c.getContext('2d');
+  function draw() {
+    const vw = innerWidth, vh = innerHeight;
+    const q = 1 / Math.min(2, window.devicePixelRatio || 1);   // full resolution, so the corner curve is crisp
+    const W = Math.ceil(vw / q), H = Math.ceil(vh / q);
+    c.width = W; c.height = H;
+    const phone = vw < 810;
+    const s = Math.max(0.5, Math.min(1, vw / 1920));
+    const R = phone ? 5 : 40 * s;                    // screen corner radius (phone: nearly square, measured from the reference)
+    const SOFT = 2.2;                                // just enough to anti-alias the curve
+    const BOW_TOP = (phone ? 4 : 9) * s, BOW_SIDE = (phone ? 2 : 5) * s;   // CRT curvature: edges pull in toward the corners
+    const A_SIDE = phone ? 0.5 : 0.33, T_SIDE = phone ? 4 : 8 * s;   // side edges: strength, falloff
+    const A_TOP = phone ? 0.97 : 0.5, T_TOP = phone ? 28 : 13 * s;    // top/bottom edges (phone: deep fade, as on the reference)
+    const CR = 150 * s;                              // corner shading reach
+    const hw = vw / 2, hh = vh / 2;
+    const img = ctx.createImageData(W, H), d = img.data;
+    for (let j = 0; j < H; j++) {
+      const y = (j + 0.5) * q, v = (y - hh) / hh, qy0 = Math.abs(y - hh) - (hh - R);
+      for (let i = 0; i < W; i++) {
+        const x = (i + 0.5) * q, u = (x - hw) / hw;
+        const qx = Math.abs(x - hw) - (hw - R) + BOW_SIDE * v * v, qy = qy0 + BOW_TOP * u * u;
+        // signed distance to the rounded screen edge (positive = inside the screen)
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        const din = R - (Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0));
+        // how much the nearest edge is a top/bottom edge (1) or a side edge (0)
+        const wy = 1 / (1 + Math.exp(-(qy - qx) / (14 * s)));   // smooth blend, no seam at the corners
+        const A = A_SIDE + (A_TOP - A_SIDE) * wy, T = T_SIDE + (T_TOP - T_SIDE) * wy;
+        let edge;
+        if (phone) {   // phone: side and top/bottom fades combine like two layers, so the corners have no seam
+          const ds = hw - Math.abs(x - hw) - BOW_SIDE * v * v, dt = hh - Math.abs(y - hh) - BOW_TOP * u * u;
+          const es = A_SIDE * Math.exp(-Math.max(0, ds) / T_SIDE) + 0.35 * Math.exp(-Math.max(0, ds) / 0.9);   // soft fade + thin dark rim
+          const et = A_TOP * Math.exp(-Math.max(0, dt) / T_TOP);
+          const inner = 1 - (1 - Math.min(1, es)) * (1 - et);
+          edge = din >= 0 ? inner : inner + (1 - inner) * Math.min(1, -din / SOFT);
+        } else edge = din >= 0 ? A * Math.exp(-din / T) : A + (1 - A) * Math.min(1, -din / SOFT);
+        const dx = Math.min(x, vw - x), dy = Math.min(y, vh - y);
+        const corner = (phone ? 0.25 : 0.5) * Math.exp(-Math.pow(Math.hypot(dx, dy) / CR, 1.6));
+        const a = 1 - (1 - edge) * (1 - corner);
+        d[(j * W + i) * 4 + 3] = a * 255 | 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  let t; draw();
+  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
+})();
+</script>
+<script>
+/* ---------- TV scroll: fixed menu, content glides behind the glass with momentum ---------- */
+(function () {
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!fine || reduce) return;                      // phones and reduced motion keep native scrolling
+  const EASE = 0.085;
+  let target = scrollY, current = scrollY, raf = 0, animating = false;
+  const max = () => document.documentElement.scrollHeight - innerHeight;
+  function tick() {
+    current += (target - current) * EASE;
+    if (Math.abs(target - current) < 0.4) current = target;
+    animating = true; window.scrollTo(0, current); animating = false;
+    raf = current !== target ? requestAnimationFrame(tick) : 0;
+  }
+  addEventListener('wheel', e => {
+    if (e.ctrlKey || e.defaultPrevented) return;
+    // let inner scrollable areas (the message box) scroll on their own
+    const t = e.target.closest && e.target.closest('textarea, [data-native-scroll]');
+    if (t && t.scrollHeight > t.clientHeight) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
+    target = Math.max(0, Math.min(max(), target + e.deltaY * unit));
+    if (!raf) raf = requestAnimationFrame(tick);
+  }, { passive: false });
+  // keyboard, scrollbar and links still work: follow them
+  addEventListener('scroll', () => { if (!animating && !raf) { target = current = scrollY; } }, { passive: true });
+  addEventListener('resize', () => { target = Math.min(target, max()); });
+})();
+</script>
+</body>
+</html>

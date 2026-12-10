@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio — Adhithyan Sivakumar</title>
+<meta name="claude:search" content="Portfolio of a 2D and motion animator. Project cards ride a curved panoramic wall over a blurred room; the middle card plays a preview, filters switch between 2D and motion work, and opening a card grows it into a project page with a paper information panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Portfolio: cards on a curved panoramic wall (measured from the reference recording), paper panel for each project */
+:root {
+  --paper: #d8ccb2;
+  --ink: #342d26;
+  --ink-muted: rgba(52, 45, 38, 0.62);
+  --line: rgba(52, 45, 38, 0.28);
+  --red: #b2341f;
+  --light: #f6ebd3;
+  --font-body: "Manrope", system-ui, sans-serif;
+  --font-display: "Outfit", system-ui, sans-serif;
+  --cw: 27.1vw;                 /* card width at the centre of the wall */
+  --ch: calc(var(--cw) / 1.625);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1a120c; color: var(--light); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+::selection { background: var(--red); color: var(--paper); }
+
+/* blurred room behind everything */
+.bg { position: fixed; inset: -4%; background: url(portfolio-bg.jpg) center / cover no-repeat; filter: blur(16px) brightness(0.74) saturate(1.35) sepia(0.5); transform: scale(1.06); z-index: 0; }
+.bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 40%, rgba(10,6,3,.45) 100%); }
+#wall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; display: block; opacity: 0; transition: opacity .6s ease; touch-action: pan-y; }
+#wall.is-ready { opacity: 1; animation: wall-in .95s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes wall-in { from { transform: scale(1.3); filter: blur(14px); opacity: 0; } }   /* the wall lands from close up, like the reference */
+@media (prefers-reduced-motion: reduce) { #wall.is-ready { animation: none; } }
+
+/* menu */
+.topbar { position: fixed; inset: 0 0 auto 0; z-index: 60; display: flex; justify-content: space-between; align-items: flex-start; padding: 26px 24px 0; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; pointer-events: none; }
+.topbar a { pointer-events: auto; text-decoration: none; color: rgba(246, 235, 211, .62); transition: color .2s ease; }
+.topbar > a:first-child, .topbar a[aria-current="page"], .topbar a:hover { color: var(--light); }
+.topbar nav { display: flex; gap: 6px; }
+body.is-open .topbar nav a { color: var(--ink-muted); }
+body.is-open .topbar nav a[aria-current="page"], body.is-open .topbar nav a:hover { color: var(--ink); }
+
+/* filters + view switch */
+.filters { position: fixed; z-index: 5; left: 50%; top: 21vh; transform: translateX(-50%); display: flex; align-items: center; gap: 52px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; transition: opacity .5s ease, top .8s cubic-bezier(.22, 1, .36, 1); }
+body.is-grid .filters { top: 12.2vh; }   /* the tabs rise in the grid view, as on the reference */
+.tabs { display: flex; gap: 16px; }
+.tabs button { color: rgba(246, 235, 211, .55); transition: color .2s ease; }
+.tabs button[aria-pressed="true"], .tabs button:hover { color: var(--light); }
+.views { display: flex; gap: 14px; }
+.views button { width: 24px; height: 16px; opacity: .55; transition: opacity .2s ease; }
+.views button[aria-pressed="true"], .views button:hover { opacity: 1; }
+.views svg { width: 24px; height: 16px; display: block; }
+
+/* the fixed centre frame the cards slide through */
+.frame { position: fixed; z-index: 4; left: 50%; top: 50%; width: calc(var(--cw) + 22px); height: calc(var(--ch) + 22px); transform: translate(-50%, -50%); pointer-events: none; border: 1px solid rgba(246, 235, 211, .16); transition: opacity .5s ease; }
+.frame i { position: absolute; width: 13px; height: 13px; }
+.frame i::before, .frame i::after { content: ""; position: absolute; background: rgba(246, 235, 211, .85); }
+.frame i::before { left: 6px; top: 0; width: 1px; height: 13px; }
+.frame i::after { top: 6px; left: 0; width: 13px; height: 1px; }
+.frame .tl { left: -7px; top: -7px; } .frame .tr { right: -7px; top: -7px; } .frame .bl { left: -7px; bottom: -7px; } .frame .br { right: -7px; bottom: -7px; }
+@keyframes drift { from { transform: scale(1.08); } to { transform: scale(1); } }
+
+/* project name under the frame */
+.caption { position: fixed; z-index: 5; left: 50%; top: calc(50% + var(--ch) / 2 + 74px); transform: translateX(-50%); text-align: center; white-space: nowrap; transition: opacity .5s ease; }
+.caption b { display: block; font-family: var(--font-display); font-weight: 600; font-size: 23px; letter-spacing: -0.02em; color: var(--light); }
+.caption span { display: block; margin-top: 4px; font-size: 17px; font-weight: 500; letter-spacing: -0.02em; color: rgba(246, 235, 211, .55); }
+.note { position: fixed; z-index: 5; left: 50%; bottom: 5.5vh; transform: translateX(-50%); font-size: 12px; font-weight: 500; color: rgba(246, 235, 211, .42); transition: opacity .5s ease; }
+body.is-open .filters, body.is-open .frame, body.is-open .caption, body.is-open .note, body.is-grid .frame, body.is-grid .caption, body.is-grid .note { opacity: 0; pointer-events: none; }
+
+/* grid view */
+.grid { position: fixed; inset: 0; z-index: 3; overflow-y: auto; padding: calc(21vh + 60px) 6vw 12vh; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px 24px; align-content: start; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
+body.no-gl .grid { opacity: 1; pointer-events: auto; }
+body.no-gl #wall { display: none; }
+/* the "+" frame around the hovered card in the grid view */
+.gframe { position: fixed; z-index: 4; pointer-events: none; border: 1px solid rgba(246, 235, 211, .14); opacity: 0; transition: opacity .3s ease; }
+.gframe.is-on { opacity: 1; }
+.gframe i { position: absolute; width: 13px; height: 13px; }
+.gframe i::before, .gframe i::after { content: ""; position: absolute; background: rgba(246, 235, 211, .9); }
+.gframe i::before { left: 6px; top: 0; width: 1px; height: 13px; }
+.gframe i::after { top: 6px; left: 0; width: 13px; height: 1px; }
+.gframe .tl { left: -7px; top: -7px; } .gframe .tr { right: -7px; top: -7px; } .gframe .bl { left: -7px; bottom: -7px; } .gframe .br { right: -7px; bottom: -7px; }
+.grid a { text-decoration: none; display: block; }
+.grid img { width: 100%; aspect-ratio: 1.625; object-fit: cover; display: block; transition: transform .5s cubic-bezier(.22,1,.36,1); }
+.grid a:hover img { transform: scale(.96); }
+.grid b { display: block; margin-top: 12px; font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: -0.02em; }
+.grid span { display: block; font-size: 14px; color: rgba(246, 235, 211, .55); }
+
+/* project view */
+.media { position: fixed; z-index: 6; left: 0; top: 0; bottom: 0; width: 66.6667vw; overflow-y: auto; padding: 88px 24px 24px 25px; display: flex; flex-direction: column; gap: 24px; visibility: hidden; scrollbar-width: none; }
+.media::-webkit-scrollbar { display: none; }
+body.is-open .media.is-shown { visibility: visible; }
+.media img, .media video { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; background: #241a12; }
+.flyer { position: fixed; z-index: 7; object-fit: cover; pointer-events: none; will-change: left, top, width, height; }
+.panel { position: fixed; z-index: 8; top: 0; right: 0; bottom: 0; width: 33.3333vw; background: var(--paper); color: var(--ink); overflow-y: auto; padding: 88px 24px 40px 26px; transform: translateX(101%); transition: transform .95s cubic-bezier(.7, 0, .2, 1); box-shadow: -18px 0 50px rgba(10, 6, 3, .35); }
+body.is-open .panel { transform: none; }
+.panel-top { display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 500; letter-spacing: -0.02em; }
+.back { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.back svg { width: 15px; height: 12px; }
+.count { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.panel h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(44px, 3.4vw, 72px); line-height: 1; letter-spacing: -0.04em; color: var(--red); margin: 46px 0 40px; text-shadow: 0 0 14px rgba(178, 52, 31, .35); }
+.panel h2 { font-family: var(--font-display); font-weight: 500; font-size: clamp(28px, 2.15vw, 44px); line-height: 1.12; letter-spacing: -0.035em; margin: 0 0 30px; }
+.panel h2 .m { color: var(--ink-muted); display: block; }
+.panel h2 .d { color: var(--ink); display: block; }
+.panel .lead { font-size: 16px; line-height: 1.45; font-weight: 500; letter-spacing: -0.01em; color: var(--ink-muted); max-width: 440px; margin: 0 0 38px; }
+.facts { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 10px 22px; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; max-width: 560px; }
+.facts dt { color: var(--ink-muted); }
+.facts dd { margin: 0; color: var(--ink); }
+.sample-note { margin-top: 40px; font-size: 12px; color: var(--ink-muted); }
+/* phone: a floating "All projects" pill, as on the reference */
+.pills { display: none; }
+.pill { position: fixed; z-index: 12; bottom: 12px; height: 30px; padding: 0 13px; border-radius: 15px; display: inline-flex; align-items: center; gap: 9px;
+  background: rgba(225, 214, 190, .94); color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: -0.02em; text-decoration: none;
+  box-shadow: 0 4px 16px rgba(20, 12, 6, .25); opacity: 0; transform: translateY(12px); transition: opacity .45s ease .5s, transform .6s cubic-bezier(.22,1,.36,1) .5s; pointer-events: none; }
+.pill svg { width: 14px; height: 11px; }
+.pill.back2 { left: 12px; }
+body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
+.js .ink.pre { opacity: 0; }
+
+/* TV frame */
+.tv { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+
+/* custom cursor */
+.has-cur, .has-cur * { cursor: none; }
+.has-cur input, .has-cur textarea { cursor: text; }
+.cur { position: fixed; inset: 0 auto auto 0; pointer-events: none; z-index: 100; opacity: 0; transition: opacity .2s ease; }
+.cur.is-visible { opacity: 1; }
+.cur-cross, .cur-ring { position: fixed; left: 0; top: 0; will-change: transform; }
+.cur-cross::before, .cur-cross::after { content: ""; position: absolute; background: var(--ink); transition: background-color .2s ease, opacity .15s ease; }
+.cur-cross::before { left: -0.5px; top: -7px; width: 1px; height: 14px; }
+.cur-cross::after { top: -0.5px; left: -7px; width: 14px; height: 1px; }
+.cur-ring::before { content: ""; position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--red); transform: scale(.2); opacity: 0; transition: transform .35s cubic-bezier(.22,1,.36,1), opacity .25s ease, border-color .2s ease; }
+.cur.is-hot .cur-ring::before { transform: scale(1); opacity: 1; }
+.cur.is-hot.is-down .cur-ring::before { transform: scale(.75); }
+.cur.on-dark .cur-cross::before, .cur.on-dark .cur-cross::after { background: var(--button-text); }
+.cur.on-dark .cur-ring::before { border-color: var(--button-text); }
+.cur.is-text .cur-cross { opacity: 0; }
+@media (hover: none), (pointer: coarse) { .cur { display: none; } }
+
+/* phone */
+@media (max-width: 809.98px) {
+  :root { --cw: 68vw; --ch: calc(var(--cw) / 1.6); }
+  .topbar { padding: 14px 16px 0; font-size: 10.5px; white-space: nowrap; }
+  .filters { top: calc(50% - var(--ch) / 2 - 52px); gap: 30px; font-size: 13px; }
+  .tabs { gap: 10px; }
+  .views { gap: 10px; }
+  .views button, .views svg { width: 19px; height: 13px; }
+  .frame { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 12px); }
+  .caption { top: calc(50% + var(--ch) / 2 + 20px); }
+  .caption b { font-size: 14.5px; } .caption span { font-size: 11px; margin-top: 2px; }
+  .note { display: none; }
+  .grid { grid-template-columns: 1fr 1fr; padding: calc(15vh + 48px) 16px 12vh; gap: 22px 12px; }
+  .grid b { font-size: 14px; } .grid span { font-size: 11px; }
+  .media { width: 100%; padding: 60px 14px 14px; gap: 12px; z-index: 9; top: auto; height: 100%; }
+  .panel { width: 100%; padding: 60px 16px 32px; }
+  body.is-open .topbar > a:first-child { color: var(--ink); }
+  /* phone project page, measured from the reference: no top link or counter; two floating pills at the bottom */
+  .panel { padding: 66px 15px 96px; }
+  .panel-top { display: none; }
+  .panel h1 { font-size: 34px; margin: 0 0 12px; }
+  .panel h2 { font-size: 17px; line-height: 1.25; letter-spacing: -0.03em; margin-bottom: 14px; }
+  .panel h2 .m, .panel h2 .d { display: inline; }
+  .panel h2 .m::after { content: " "; }
+  .panel .lead { font-size: 12.5px; line-height: 1.32; margin-bottom: 18px; }
+  .facts { font-size: 12.5px; line-height: 1.3; gap: 6px 12px; }
+  .panel-media { display: flex; flex-direction: column; gap: 10px; margin-top: 44px; }
+  .pills { display: block; }
+  .panel-media img, .panel-media video { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; }
+}
+@media (min-width: 810px) { .panel-media { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="transitions.css?v=1796901125">
+<script src="transitions.js?v=1796901125"></script>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<canvas id="wall" aria-label="Projects on a curved wall. Scroll or drag to move, click the middle card to open it."></canvas>
+
+<header class="topbar">
+  <a href="index.html">Adhithyan Sivakumar</a>
+  <nav aria-label="Main"><a href="portfolio.html" aria-current="page">Portfolio,</a><a href="about.html">About,</a><a href="index.html">Contacts</a></nav>
+</header>
+
+<div class="filters">
+  <div class="tabs" role="group" aria-label="Filter projects">
+    <button type="button" data-f="all" aria-pressed="true">All</button>
+    <button type="button" data-f="2d" aria-pressed="false">2D</button>
+    <button type="button" data-f="motion" aria-pressed="false">Motion</button>
+  </div>
+  <div class="views" role="group" aria-label="View">
+    <button type="button" data-v="wall" aria-pressed="true" aria-label="Carousel view"><svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.6" color="#f6ebd3"><rect x="7" y="2" width="10" height="12" rx="1"/><rect x="1" y="5" width="4" height="6" rx=".8"/><rect x="19" y="5" width="4" height="6" rx=".8"/></svg></button>
+    <button type="button" data-v="grid" aria-pressed="false" aria-label="Grid view"><svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.6" color="#f6ebd3"><rect x="1" y="1" width="10" height="6" rx=".8"/><rect x="13" y="1" width="10" height="6" rx=".8"/><rect x="1" y="9" width="10" height="6" rx=".8"/><rect x="13" y="9" width="10" height="6" rx=".8"/></svg></button>
+  </div>
+</div>
+
+<div class="frame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+<div class="caption" aria-live="polite"><b class="ink">&nbsp;</b><span class="ink">&nbsp;</span></div>
+<p class="note">Sample projects — replace with Adhi's real work</p>
+
+<div class="grid" aria-label="All projects"></div>
+<div class="gframe" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+
+<div class="media" aria-label="Project images"></div>
+<aside class="panel" aria-label="Project details">
+  <div class="panel-top"><a class="back" href="portfolio.html"><svg viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 6H2M6.5 1.5 2 6l4.5 4.5"/></svg>All projects</a><span class="count"></span></div>
+  <h1 class="ink"></h1>
+  <h2 class="ink"><span class="m"></span><span class="d"></span></h2>
+  <p class="lead ink"></p>
+  <dl class="facts ink"></dl>
+  <div class="panel-media"></div>
+  <div class="pills">
+    <a class="pill back2" href="portfolio.html"><svg viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 6H2M6.5 1.5 2 6l4.5 4.5"/></svg>All projects</a>
+  </div>
+  <p class="sample-note">Sample project — replace with Adhi's real work.</p>
+</aside>
+
+<script>
+const PROJECTS = [{"slug": "brew-co", "title": "Brew & Co.", "type": "Coffee brand explainer", "cat": "2d", "year": "2025", "client": "Brew & Co., Chennai", "work": "Explainer video", "role": "Script, design, 2D animation", "sub1": "A café brand in three warm minutes", "sub2": "from the first sip to the last frame.", "text": "SAMPLE — A short explainer that walks new customers through the menu and the roastery. Replace with Adhi's real project."}, {"slug": "orbit", "title": "Orbit", "type": "App onboarding animation", "cat": "motion", "year": "2025", "client": "Orbit (fintech app)", "work": "UI motion", "role": "Motion design, Lottie export", "sub1": "Onboarding that feels like play", "sub2": "before the first tap.", "text": "SAMPLE — Five onboarding screens brought to life with soft, bouncy motion, exported as Lottie. Replace with Adhi's real project."}, {"slug": "monsoon", "title": "Monsoon", "type": "Short film title sequence", "cat": "2d", "year": "2024", "client": "Independent short film", "work": "Title sequence", "role": "Storyboard, 2D animation, compositing", "sub1": "A title sequence that smells of rain", "sub2": "before the story begins.", "text": "SAMPLE — Hand-drawn layers of hills and cloud that drift apart as the credits appear. Replace with Adhi's real project."}, {"slug": "pulse", "title": "Pulse", "type": "Logo reveal and social ads", "cat": "motion", "year": "2025", "client": "Pulse Fitness", "work": "Brand motion", "role": "Motion design, sound sync", "sub1": "A logo that moves like a heartbeat", "sub2": "in six seconds.", "text": "SAMPLE — A logo reveal and six short social ads cut to the beat of the brand's music. Replace with Adhi's real project."}, {"slug": "paper-fox", "title": "Paper Fox", "type": "Children's story animation", "cat": "2d", "year": "2024", "client": "Little Pages (publisher)", "work": "Animated storybook", "role": "Character design, 2D animation", "sub1": "A bedtime story kids ask for again", "sub2": "every single night.", "text": "SAMPLE — A paper-cut fox and his friends, animated page by page for an interactive storybook. Replace with Adhi's real project."}, {"slug": "lumen", "title": "Lumen", "type": "Product launch film", "cat": "motion", "year": "2026", "client": "Lumen Lighting", "work": "Launch film", "role": "Motion design, 3D-look 2D", "sub1": "A lamp launch in pure light", "sub2": "without a single photo.", "text": "SAMPLE — A launch film built from shapes and glow, so the product feels warm before you see it. Replace with Adhi's real project."}, {"slug": "chai-stories", "title": "Chai Stories", "type": "Character web series", "cat": "2d", "year": "2023", "client": "Chai Stories (YouTube)", "work": "Web series, 6 episodes", "role": "Characters, storyboards, 2D animation", "sub1": "Small stories over a cup of chai", "sub2": "six episodes long.", "text": "SAMPLE — Characters, boards and 2D animation for a gentle web series about everyday moments. Replace with Adhi's real project."}, {"slug": "grid", "title": "Grid Studio", "type": "Kinetic typography reel", "cat": "motion", "year": "2026", "client": "Grid Studio", "work": "Type animation", "role": "Typography, motion design", "sub1": "Words that dance on the beat", "sub2": "for forty-five seconds.", "text": "SAMPLE — A kinetic type reel for a design studio, every word timed to the voice-over. Replace with Adhi's real project."}];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phone = () => innerWidth < 810;
+const $ = s => document.querySelector(s);
+
+/* ---------- Ink-blob reveal (same as the About page on phone): smudged bars that tighten into letters ---------- */
+const svgNS = 'http://www.w3.org/2000/svg';
+const defs = document.createElementNS(svgNS, 'svg');
+defs.setAttribute('width', '0'); defs.setAttribute('height', '0'); defs.style.position = 'absolute';
+document.body.appendChild(defs);
+let fid = 0;
+function inkIn(el, delay = 0, dur = 800) {
+  if (reduce) { el.classList.remove('pre'); return; }
+  const f = document.createElementNS(svgNS, 'filter'); f.id = 'pink' + (fid++);
+  f.setAttribute('x', '-10%'); f.setAttribute('y', '-50%'); f.setAttribute('width', '120%'); f.setAttribute('height', '200%');
+  f.innerHTML = '<feGaussianBlur in="SourceGraphic" stdDeviation="0"/><feComponentTransfer><feFuncA type="linear" slope="1" intercept="0"/></feComponentTransfer>';
+  defs.appendChild(f);
+  const blur = f.firstChild, fa = f.lastChild.firstChild, big = el.matches('h1, h2, b') ? 1.6 : 1;
+  const set = p => {
+    const q = 1 - p, k = 15 * q;
+    blur.setAttribute('stdDeviation', (7 * big * q).toFixed(2) + ' ' + (1.8 * big * q).toFixed(2));
+    fa.setAttribute('slope', (1 + k).toFixed(3)); fa.setAttribute('intercept', (-0.38 * k).toFixed(3));
+    el.style.opacity = Math.min(1, p / 0.18).toFixed(3);
+  };
+  set(0); el.style.filter = 'url(#' + f.id + ')'; el.classList.remove('pre');
+  const t0 = performance.now() + delay;
+  const step = t => {
+    const p = Math.min(1, Math.max(0, (t - t0) / dur));
+    set(p < 1 ? 1 - Math.pow(1 - p, 2.2) : 1);
+    if (p < 1) requestAnimationFrame(step); else { el.style.filter = ''; el.style.opacity = ''; f.remove(); }
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------- WebGL2: the curved wall and the bento grid (both measured from the reference recordings) ---------- */
+const cv = $('#wall');
+const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: true });
+const COLS = 4, ROWS = 2, CELL_W = 1024, CELL_H = 640;
+let CAP_H = 120;   // caption cell height: phone captions are bigger (measured from the reference phone recording)   // cover cells are 1.6:1; caption cells sit under them in a second atlas
+let list = PROJECTS.map((p, i) => i);          // indices of the projects in the current filter
+let scroll = 0, target = 0, lastWheel = 0, zoom = 1, fade = 1, fadeTarget = 1, others = 1, hideSlot = 1e9, dpr = 1;
+let W = 0, H = 0, CW = 0, CH = 0, GAP = 0, PITCH = 0, BEND = { a: 0.82, k: 0.68, q: 1.35 };
+// grid
+let gVel = 0, gmix = 0, gmixTarget = 0, gScroll = 0, gTarget = 0, G = { colW: 0, gap: 0, pitch: 0, capH: 0, cols: 2, top: 0, cz: 0, hz: 0 }, gHide = -1;
+const u = {};
+let prog = null;
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D uAtlas, uCap, uVid;
+uniform vec2 uRes; uniform vec3 uCard;
+uniform float uScroll, uZoom, uFade, uOthers, uHide, uN, uBendOn, uDpr, uA, uK, uQ, uMode, uAlpha, uHasVid, uVidProg, uGVel;
+uniform int uIdx[16]; uniform int uVidItem, uGHide;
+uniform vec4 uG; uniform vec4 uG2; uniform vec3 uGR;   // grid: colW, gap, pitch, capH | cols, top, scroll, centreY
+out vec4 o;
+
+vec3 itemRGB(int idx, vec2 uv){
+  if (idx == uVidItem && uHasVid > .5) return texture(uVid, uv).rgb;   // the hovered card plays its video
+  vec2 cell = vec2(float(idx % ${COLS}), float(idx / ${COLS}));
+  vec2 st = (cell + uv * vec2(${(CELL_W - 2) / CELL_W}, ${(CELL_H - 2) / CELL_H}) + vec2(${1 / CELL_W}, ${1 / CELL_H})) / vec2(${COLS}., ${ROWS}.);
+  return texture(uAtlas, st).rgb;
+}
+
+// ---- the wall: flat-ish middle, both ends roll toward the viewer (taller, squeezed, colour fringes)
+float bendAt(float X){ return smoothstep(uA, 1., abs(X)) * uBendOn; }
+float arcAt(float X, float hx){
+  float WB = 1. - uA, t = clamp((abs(X) - uA) / WB, 0., 1.);
+  return X * hx + sign(X) * uQ * hx * WB * (t*t*t - .5*t*t*t*t) * uBendOn;
+}
+vec4 cardAt(float s, float yw, float slot0){
+  float pitch = uCard.x + uCard.z;
+  float q = s + uScroll;
+  float i = floor(q / pitch + .5);
+  float lx = q - i * pitch;
+  float hw = uCard.x * .5, hh = uCard.y * .5;
+  float aa = 1.2 / uZoom;
+  float m = clamp((hw - abs(lx)) / aa + .5, 0., 1.) * clamp((hh - abs(yw)) / aa + .5, 0., 1.);
+  if (m <= 0.) return vec4(0.);
+  int idx = uIdx[int(mod(i, uN))];
+  vec3 c = itemRGB(idx, vec2(lx / uCard.x + .5, yw / uCard.y + .5));
+  float a = m * uFade * (abs(i - slot0) < .5 ? (i == uHide ? 0. : 1.) : uOthers);
+  return vec4(c, 1.) * a;
+}
+vec4 wall(vec2 f, vec2 res){
+  float hx = res.x * .5;
+  float X = (f.x - hx) / hx, Y = f.y - res.y * .5;
+  float b = bendAt(X);
+  float Hs = (1. + .035 * X * X + uK * b) * uZoom;
+  float yw = Y / Hs;
+  float s = arcAt(X, hx) / uZoom;
+  float slot0 = floor(uScroll / (uCard.x + uCard.z) + .5);
+  float ca = 7. * b + 24. * (1. - uZoom);
+  vec4 cg = cardAt(s, yw, slot0), cr = cardAt(s - ca, yw, slot0), cb = cardAt(s + ca, yw, slot0);
+  vec4 col = vec4(cr.r, cg.g, cb.b, max(cg.a, max(cr.a, cb.a)));
+  col.rgb *= 1. - .18 * b;
+  return col;
+}
+
+// ---- the bento grid: two columns that scroll; rows roll away at the top and bottom of the screen
+vec4 gridAt(float x, float y, float aa){
+  float colW = uG.x, gap = uG.y, pitch = uG.z, capH = uG.w, cols = uG2.x;
+  float imgH = colW / 1.6;
+  float totalW = cols * colW + (cols - 1.) * gap;
+  float lx = x + totalW * .5;
+  float c = floor(lx / (colW + gap)), cx = lx - c * (colW + gap);
+  float r = floor(y / pitch), ly = y - r * pitch;
+  if (c < 0. || c >= cols || r < 0.) return vec4(0.);
+  int j = int(r * cols + c);
+  if (float(j) >= uN) return vec4(0.);
+  int idx = uIdx[j];
+  if (j == uGHide) return vec4(0.);
+  float mx = clamp((colW * .5 - abs(cx - colW * .5)) / aa + .5, 0., 1.);
+  if (ly < imgH + aa) {
+    float my = clamp((imgH * .5 - abs(ly - imgH * .5)) / aa + .5, 0., 1.);
+    return vec4(itemRGB(idx, vec2(cx / colW, ly / imgH)), 1.) * mx * my;
+  }
+  float v = (ly - imgH) / capH;
+  if (v > 1.) return vec4(0.);
+  vec2 cell = vec2(float(idx % ${COLS}), float(idx / ${COLS}));
+  vec4 t = texture(uCap, (cell + vec2(cx / colW, v)) / vec2(${COLS}., ${ROWS}.));
+  // the thin line under the caption: a bright run moves along it while this card's video plays
+  if (v > .955 && v < .99 && idx == uVidItem && uHasVid > .5) {
+    float p = cx / colW, h = fract(uVidProg);
+    float seg = step(abs(p - h * 1.2 + .1), .09);
+    t = max(t, vec4(vec3(.95), .95) * seg);
+  }
+  return t * mx;   // caption atlas is premultiplied white text
+}
+vec4 grid(vec2 f, vec2 res){
+  // cards pass over a small roller just under the tabs (and one at the bottom edge): flat until they reach it,
+  // then a short tight curl that squashes, darkens and disappears; the outer corners round off as they go over
+  float X = f.x - res.x * .5, Xn = X / (res.x * .5);
+  float Ye = uGR.x, Yb = uGR.y, R = uGR.z;
+  // the sheet lags as it moves, more the further down it is: card tops stay level, bottoms tilt (a wave down the cloth)
+  float down = max(0., f.y - Ye) / res.y;
+  float y = f.y - uGVel * Xn * (.25 + 2.2 * down);
+  float yc = y, u = 0., shade = 1.;
+  if (y < Ye) {
+    u = (Ye - y) / R;
+    if (u >= 1.) return vec4(0.);
+    float th = asin(u);
+    yc = Ye - R * th * 1.7;                     // more content packs into the curl than it occupies
+    shade = pow(cos(th), .8);
+  } else if (y > Yb) {
+    u = (y - Yb) / R;
+    if (u >= 1.) return vec4(0.);
+    float th = asin(u);
+    yc = Yb + R * th * 1.7;
+    shade = pow(cos(th), .8);
+  }
+  // a gently curved sheet: a little wider near the top, narrower toward the bottom; the curl leans toward you
+  float sheet = 1. + .035 * (.35 - f.y / res.y);
+  float xc = X / (sheet * (1. + .06 * u * u));
+  float hwid = (uG2.x * uG.x + (uG2.x - 1.) * uG.y) * .5;
+  float rc = min(R * .7, 60.);
+  float lim = hwid - rc * (1. - sqrt(max(0., 1. - u * u)));   // outer corners round off on the roller
+  float edge = clamp((lim - abs(xc)) / 1.2 + .5, 0., 1.);
+  float yy = yc - uG2.y + uG2.z;
+  float pr = floor(yy / uG.z), inImg = step(yy - pr * uG.z, uG.x / 1.6);   // 1 on a picture, 0 on its caption
+  float ca = 3. * u * inImg, cax = 1.6 * Xn * inImg;   // colour fringes on pictures only: on the curl and along the outer side edges
+  vec4 cg = gridAt(xc, yy, 1.2), cr = gridAt(xc - cax, yy - ca, 1.2), cbb = gridAt(xc + cax, yy + ca, 1.2);
+  vec4 col = vec4(cr.r, cg.g, cbb.b, max(cg.a, max(cr.a, cbb.a)));
+  return col * shade * edge;
+}
+
+void main(){
+  vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;
+  vec2 res = uRes / uDpr;
+  o = (uMode < .5 ? wall(f, res) : grid(f, res)) * uAlpha;
+}`;
+function compile() {
+  const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(x)); return null; } return x; };
+  const v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, FS);
+  if (!v || !f) return false;
+  prog = gl.createProgram(); gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+  gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  ['uAtlas', 'uCap', 'uVid', 'uRes', 'uCard', 'uScroll', 'uZoom', 'uFade', 'uOthers', 'uHide', 'uN', 'uBendOn', 'uDpr', 'uIdx', 'uA', 'uK', 'uQ',
+   'uMode', 'uAlpha', 'uHasVid', 'uVidProg', 'uVidItem', 'uGHide', 'uG', 'uG2', 'uGVel', 'uGR'].forEach(n => u[n] = gl.getUniformLocation(prog, n));
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  return true;
+}
+function size() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  CW = phone() ? W * 0.68 : W * 0.271; CH = CW / 1.6; GAP = phone() ? W * 0.05 : W * 0.0156; PITCH = CW + GAP;
+  BEND = phone() ? { a: 0.66, k: 1.05, q: 2.2 } : { a: 0.82, k: 0.68, q: 1.35 };
+  // grid, from the reference: two columns a third of the screen wide, 32px apart; caption band and row pitch scale with the column
+  const cols = phone() ? 1 : 2, colW = phone() ? W * 0.89 : Math.min(W * 0.44, W * 0.228 + 201);
+  G = { cols, colW, gap: phone() ? 0 : W * 0.0115 + 10, capH: colW * (phone() ? 0.158 : 0.127), pitch: colW * (phone() ? 0.88 : 0.825), cz: H * 0.56, hz: H * 0.5 };
+  // everything hangs from the tabs (not from the screen height), with the reference's spacing:
+  // the curl starts ~105px below the tabs, the resting row ~130px below them, the curl is ~70px tall on desktop
+  const tabsY = H * 0.122 + 9;
+  G.ye = tabsY + (phone() ? 52 : Math.max(80, colW * 0.21));
+  G.r = phone() ? 24 : Math.max(46, colW * 0.14);
+  G.top = Math.max(G.ye + 6, tabsY + (phone() ? 86 : Math.max(100, colW * 0.26)));
+  G.yb = H * 0.99;
+  if (gl) gl.viewport(0, 0, cv.width, cv.height);
+  scroll = target = Math.round(target / (PITCH || 1)) * PITCH;
+  gTarget = gScroll = Math.min(gScroll, gMax());
+}
+const gRows = () => Math.ceil(list.length / G.cols);
+// the scroll ends when the last row's caption line reaches the bottom of the screen (as on the reference)
+const gMax = () => Math.max(0, G.top + (gRows() - 1) * G.pitch + G.colW / 1.6 + G.capH - H * 0.985);
+function loadAtlas() {
+  const atlas = document.createElement('canvas'); atlas.width = COLS * CELL_W; atlas.height = ROWS * CELL_H;
+  const ax = atlas.getContext('2d');
+  // caption atlas: title, type, the little arrow and the thin line, in white on transparent
+  CAP_H = phone() ? 162 : 130; capPhone = phone();
+  const cap = document.createElement('canvas'); cap.width = COLS * CELL_W; cap.height = ROWS * CAP_H;
+  const cx = cap.getContext('2d');
+  const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  const covers = Promise.all(PROJECTS.map((p, i) => new Promise(res => {
+    const im = new Image(); im.onload = () => {
+      const x0 = (i % COLS) * CELL_W, y0 = Math.floor(i / COLS) * CELL_H;
+      const s = Math.max(CELL_W / im.width, CELL_H / im.height), w = im.width * s, h = im.height * s;
+      ax.save(); ax.beginPath(); ax.rect(x0, y0, CELL_W, CELL_H); ax.clip();
+      ax.drawImage(im, x0 + (CELL_W - w) / 2, y0 + (CELL_H - h) / 2, w, h); ax.restore(); res();
+    };
+    im.onerror = res; im.src = 'work/' + p.slug + '-cover.jpg';
+  })));
+  return Promise.all([covers, fontsReady]).then(() => {
+    PROJECTS.forEach((p, i) => {
+      const x0 = (i % COLS) * CELL_W, y0 = Math.floor(i / COLS) * CAP_H;
+      const k = capPhone ? 1.85 : 1.07;   // phone: ~14px text under a card that fills the screen
+      cx.fillStyle = 'rgba(246,235,211,1)'; cx.font = '600 ' + 27 * k + 'px Manrope, system-ui, sans-serif'; cx.textBaseline = 'alphabetic';
+      cx.fillText(p.title, x0 + 2, y0 + (capPhone ? 62 : 52));
+      cx.fillStyle = 'rgba(246,235,211,.68)'; cx.font = '500 ' + 27 * k + 'px Manrope, system-ui, sans-serif';
+      cx.fillText(p.type, x0 + 2, y0 + (capPhone ? 128 : 93));
+      const ay = capPhone ? 134 : 96, as = capPhone ? 22 : 14;
+      cx.strokeStyle = 'rgba(246,235,211,.75)'; cx.lineWidth = 2.2 * (capPhone ? 1.5 : 1); cx.beginPath();          // ↘
+      cx.moveTo(x0 + CELL_W - 12 - as, y0 + ay - as); cx.lineTo(x0 + CELL_W - 12, y0 + ay); cx.moveTo(x0 + CELL_W - 12, y0 + ay - as * .7); cx.lineTo(x0 + CELL_W - 12, y0 + ay); cx.lineTo(x0 + CELL_W - 12 - as * .7, y0 + ay); cx.stroke();
+      cx.fillStyle = 'rgba(246,235,211,.26)'; cx.fillRect(x0, y0 + CAP_H - 4, CELL_W, 2);   // the thin line
+    });
+    const tex = (unit, src, mip) => {
+      const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      if (mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+      else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    tex(0, atlas, true); capTex = tex(1, cap, true);
+    vidTex = tex(2, document.createElement('canvas'), false);
+    gl.uniform1i(u.uAtlas, 0); gl.uniform1i(u.uCap, 1); gl.uniform1i(u.uVid, 2);
+  });
+}
+
+/* ---------- hover video: the card under the mouse plays its clip, straight into the GPU ---------- */
+let vidTex = null, vid = null, vidItem = -1, vidReady = false, capPhone = false, capTex = null;
+const vids = {};
+function playVideo(pi) {
+  if (pi === vidItem) return;
+  if (vid) vid.pause();
+  vidItem = pi; vidReady = false; vid = null;
+  if (pi < 0) { kick(); return; }
+  let v = vids[pi];
+  if (!v) {
+    v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+    v.src = 'work/' + PROJECTS[pi].slug + '.mp4'; vids[pi] = v;
+  }
+  vid = v; v.currentTime = 0;
+  const go = () => { if (vid === v) { vidReady = true; kick(); } };
+  v.play().then(go, () => {});
+  if (v.readyState >= 2) go(); else v.addEventListener('loadeddata', go, { once: true });
+}
+function uploadVideo() {
+  if (!vid || !vidReady || vid.readyState < 2) return false;
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, vidTex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vid);
+  return true;
+}
+
+function draw() {
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const hasVid = uploadVideo();
+  gl.uniform2f(u.uRes, cv.width, cv.height); gl.uniform1f(u.uDpr, dpr);
+  gl.uniform3f(u.uCard, CW, CH, GAP);
+  gl.uniform1f(u.uScroll, scroll); gl.uniform1f(u.uZoom, zoom);
+  gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uOthers, others); gl.uniform1f(u.uHide, hideSlot);
+  gl.uniform1f(u.uN, list.length); gl.uniform1f(u.uBendOn, 1);
+  gl.uniform1f(u.uA, BEND.a); gl.uniform1f(u.uK, BEND.k); gl.uniform1f(u.uQ, BEND.q);
+  gl.uniform1i(u.uVidItem, vidItem); gl.uniform1f(u.uHasVid, hasVid ? 1 : 0);
+  gl.uniform1f(u.uVidProg, vid && vid.duration ? vid.currentTime / vid.duration : 0);
+  gl.uniform1i(u.uGHide, gHide); gl.uniform1f(u.uGVel, gVel);
+  gl.uniform4f(u.uG, G.colW, G.gap, G.pitch, G.capH); gl.uniform4f(u.uG2, G.cols, G.top, gScroll, G.cz); gl.uniform3f(u.uGR, G.ye, G.yb, G.r);
+  const idx = new Int32Array(16); list.forEach((v, k) => idx[k] = v); gl.uniform1iv(u.uIdx, idx);
+  if (gmix < 0.999) { gl.uniform1f(u.uMode, 0); gl.uniform1f(u.uAlpha, 1 - gmix); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  if (gmix > 0.001) { gl.uniform1f(u.uMode, 1); gl.uniform1f(u.uAlpha, gmix * fade); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+}
+
+/* ---------- motion: wheel / drag / keys; the wall snaps to a card and shrinks a little while moving ---------- */
+const slotNow = () => Math.round(scroll / PITCH);
+const projAt = slot => list[((slot % list.length) + list.length) % list.length];
+const isOpen = () => document.body.classList.contains('is-open');
+const inGrid = () => gmixTarget === 1;
+let shown = -1, raf = 0, dragging = false, lastT = 0;
+function loop(now) {
+  raf = 0;
+  const dt = Math.min(0.1, lastT ? (now - lastT) / 1000 : 1 / 60); lastT = now;
+  const kf = n => 1 - Math.pow(1 - n, dt * 60);
+  if (!dragging && now - lastWheel > 160) target = Math.round(target / PITCH) * PITCH;   // settle on the nearest card
+  const prev = scroll;
+  scroll += (target - scroll) * (reduce ? 1 : kf(0.085));
+  if (Math.abs(target - scroll) < 0.3) scroll = target;
+  const v = Math.abs(scroll - prev);
+  zoom += ((1 - Math.min(0.075, v / (dt * 60) * 0.0016)) - zoom) * kf(0.12);
+  fade += (fadeTarget - fade) * kf(0.14); if (Math.abs(fadeTarget - fade) < 0.004) fade = fadeTarget;
+  gmix += (gmixTarget - gmix) * (reduce ? 1 : kf(0.09)); if (Math.abs(gmixTarget - gmix) < 0.002) gmix = gmixTarget;
+  const gPrev = gScroll;
+  gScroll += (gTarget - gScroll) * (reduce ? 1 : kf(0.1)); if (Math.abs(gTarget - gScroll) < 0.3) gScroll = gTarget;
+  const gv = reduce ? 0 : Math.max(-26, Math.min(26, (gScroll - gPrev) / (dt * 60)));
+  gVel += (gv - gVel) * kf(0.16); if (Math.abs(gVel) < 0.02 && gScroll === gTarget) gVel = 0;
+  draw();
+  const sl = slotNow();
+  if (!inGrid() && sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); }
+  placeGridFrame();
+  const playing = vid && vidReady && !vid.paused;
+  if (playing || scroll !== target || Math.abs(zoom - 1) > 0.0005 || fade !== fadeTarget || gmix !== gmixTarget || gScroll !== gTarget || gVel !== 0 || dragging || now - lastWheel < 200) raf = requestAnimationFrame(loop); else lastT = 0;
+}
+const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+addEventListener('wheel', e => {
+  if (isOpen()) return;
+  e.preventDefault();
+  if (inGrid()) {
+    gTarget = Math.max(0, Math.min(gMax(), gTarget + e.deltaY * (e.deltaMode === 1 ? 32 : 1)));
+    kick(); hoverAt(lastPX, lastPY); return;
+  }
+  const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 32 : 1);
+  target += Math.max(-PITCH * .9, Math.min(PITCH * .9, d * 1.1));
+  lastWheel = performance.now(); kick();
+}, { passive: false });
+addEventListener('keydown', e => {
+  if (isOpen()) { if (e.key === 'Escape') closeProject(); return; }
+  if (inGrid()) { if (e.key === 'ArrowDown') { gTarget = Math.min(gMax(), gTarget + G.pitch); kick(); } if (e.key === 'ArrowUp') { gTarget = Math.max(0, gTarget - G.pitch); kick(); } return; }
+  if (e.key === 'ArrowRight') { target = (Math.round(target / PITCH) + 1) * PITCH; kick(); }
+  if (e.key === 'ArrowLeft') { target = (Math.round(target / PITCH) - 1) * PITCH; kick(); }
+  if (e.key === 'Enter') openProject(projAt(slotNow()), true);
+});
+let downX = 0, downY = 0, downT = 0, lastX = 0, lastY = 0, lastPX = -1, lastPY = -1;
+cv.addEventListener('pointerdown', e => { dragging = true; downX = lastX = e.clientX; downY = lastY = e.clientY; downT = performance.now(); cv.setPointerCapture(e.pointerId); kick(); });
+cv.addEventListener('pointermove', e => {
+  lastPX = e.clientX; lastPY = e.clientY;
+  if (dragging) {
+    if (inGrid()) gTarget = Math.max(0, Math.min(gMax(), gTarget - (e.clientY - lastY)));
+    else target -= (e.clientX - lastX) * 1.15;
+    lastX = e.clientX; lastY = e.clientY; lastWheel = performance.now(); kick();
+  }
+  hoverAt(e.clientX, e.clientY);
+});
+cv.addEventListener('pointerup', e => {
+  dragging = false; lastWheel = performance.now() - 120; kick();
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && performance.now() - downT < 450) clickAt(e.clientX, e.clientY);
+});
+cv.addEventListener('pointerleave', () => { lastPX = lastPY = -1; hoverAt(-1, -1); });
+
+// screen point -> which wall slot is there (inverse of the wall shape)
+function slotAtX(x) {
+  const half = W / 2, X = (x - half) / half, WB = 1 - BEND.a, t = Math.min(1, Math.max(0, (Math.abs(X) - BEND.a) / WB));
+  const s = (X * half + Math.sign(X) * BEND.q * half * WB * (t ** 3 - 0.5 * t ** 4)) / zoom;
+  const q = s + scroll, i = Math.round(q / PITCH), lx = q - i * PITCH;
+  return Math.abs(lx) <= CW / 2 ? i : null;
+}
+// screen point -> which grid cell (same mapping as the shader); returns { j, rect } with the flat card rectangle
+function gridAt(x, y) {
+  const Xn = (x - W / 2) / (W / 2), down = Math.max(0, y - G.ye) / H, yv = y - gVel * Xn * (0.25 + 2.2 * down);
+  if (yv < G.ye || yv > G.yb) return null;          // on a roller: not clickable
+  const X = (x - W / 2) / (1 + 0.035 * (0.35 - y / H)), yy = yv - G.top + gScroll;
+  const totalW = G.cols * G.colW + (G.cols - 1) * G.gap, lx = X + totalW / 2;
+  const c = Math.floor(lx / (G.colW + G.gap)), cxx = lx - c * (G.colW + G.gap), r = Math.floor(yy / G.pitch), ly = yy - r * G.pitch;
+  const imgH = G.colW / 1.6;
+  if (c < 0 || c >= G.cols || r < 0 || cxx > G.colW || ly > imgH + G.capH) return null;
+  const j = r * G.cols + c; if (j >= list.length) return null;
+  return { j, rect: gridRect(j) };
+}
+function gridRect(j) {
+  const r = Math.floor(j / G.cols), c = j % G.cols, totalW = G.cols * G.colW + (G.cols - 1) * G.gap;
+  return { left: W / 2 - totalW / 2 + c * (G.colW + G.gap), top: G.top - gScroll + r * G.pitch, width: G.colW, height: G.colW / 1.6 };
+}
+function clickAt(x, y) {
+  if (inGrid()) { const h = gridAt(x, y); if (h) openProject(list[h.j], true, h.rect, h.j); return; }
+  if (Math.abs(y - H / 2) > CH * 0.75) return;
+  const i = slotAtX(x); if (i === null) return;
+  if (i === Math.round(target / PITCH) && Math.abs(scroll - target) < PITCH * 0.2) { scroll = target; draw(); openProject(projAt(i), true); }
+  else { target = i * PITCH; kick(); }
+}
+let gHover = -1;
+const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
+function hoverAt(x, y) {
+  if (!canHover) return;
+  if (isOpen() || x < 0) { setHot(false); gHover = -1; if (!isOpen()) playVideo(-1); placeGridFrame(); return; }
+  if (inGrid()) {
+    const h = gridAt(x, y);
+    gHover = h ? h.j : -1; setHot(!!h);
+    playVideo(h ? list[h.j] : -1); placeGridFrame(); return;
+  }
+  const onBand = Math.abs(y - H / 2) < CH * 0.6, i = onBand ? slotAtX(x) : null;
+  setHot(i !== null);
+  playVideo(i !== null && !dragging ? projAt(i) : -1);
+}
+function setHot(on) {
+  cv.classList.toggle('is-hot', on);
+  if (!document.documentElement.classList.contains('has-cur')) cv.style.cursor = on ? 'pointer' : (inGrid() ? 'default' : 'grab');
+}
+// the "+" frame around the hovered grid card
+const gframe = $('.gframe');
+function placeGridFrame() {
+  if (!inGrid() || gHover < 0 || isOpen()) { gframe.classList.remove('is-on'); return; }
+  const r = gridRect(gHover);
+  if (r.top < G.ye + 2 || r.top + r.height > G.yb - 2) { gframe.classList.remove('is-on'); return; }
+  Object.assign(gframe.style, { left: (r.left - 12) + 'px', top: (r.top - 12) + 'px', width: (r.width + 24) + 'px', height: (r.height + 24) + 'px' });
+  gframe.classList.add('is-on');
+}
+
+/* ---------- caption under the wall ---------- */
+const capB = $('.caption b'), capS = $('.caption span');
+function setCaption(pi) {
+  const p = PROJECTS[pi];
+  capB.textContent = p.title; capS.textContent = p.type;
+  inkIn(capB, 0, 650); inkIn(capS, 90, 650);
+}
+
+/* ---------- filters + views ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  if (b.getAttribute('aria-pressed') === 'true') return;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  const f = b.dataset.f;
+  fadeTarget = 0; kick();
+  setTimeout(() => {
+    list = PROJECTS.map((p, i) => i).filter(i => f === 'all' || PROJECTS[i].cat === f);
+    scroll = target = 0; gScroll = gTarget = 0; shown = -1; fadeTarget = 1; kick();
+    buildFallback();
+  }, 380);
+}));
+document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.views button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  const g = b.dataset.v === 'grid';
+  gmixTarget = g ? 1 : 0; gTarget = gScroll = 0; gHover = -1;
+  document.body.classList.toggle('is-grid', g);
+  playVideo(-1); kick();
+}));
+const fallback = $('.grid');
+function buildFallback() {
+  fallback.innerHTML = list.map(i => { const p = PROJECTS[i]; return '<a href="#' + p.slug + '" data-i="' + i + '"><img alt="" src="work/' + p.slug + '-cover.jpg"><b>' + p.title + '</b><span>' + p.type + '</span></a>'; }).join('');
+}
+fallback.addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return; e.preventDefault();
+  openProject(+a.dataset.i, true, a.querySelector('img').getBoundingClientRect());
+});
+
+/* ---------- project view: the card grows into the left column, the paper panel slides in ---------- */
+const media = $('.media'), panel = $('.panel');
+let openIdx = -1, busy = false, openedFromGrid = -1;
+function fill(pi) {
+  const p = PROJECTS[pi];
+  const imgs = [1, 2, 3].map(n => '<img alt="' + p.title + ' — image ' + n + ' (sample)" src="work/' + p.slug + '-' + n + '.jpg">');
+  imgs.splice(1, 0, '<video src="work/' + p.slug + '.mp4" muted loop playsinline autoplay aria-label="' + p.title + ' — film (sample)"></video>');
+  media.innerHTML = imgs.join('');
+  panel.querySelector('.panel-media').innerHTML = imgs.join('');
+  panel.querySelector('.count').textContent = String(pi + 1).padStart(2, '0') + ' / ' + String(PROJECTS.length).padStart(2, '0');
+  panel.querySelector('h1').textContent = p.title;
+  panel.querySelector('h2 .m').textContent = p.sub1;
+  panel.querySelector('h2 .d').textContent = p.sub2;
+  panel.querySelector('.lead').textContent = p.text;
+  panel.querySelector('.facts').innerHTML = '<dt>Year</dt><dd>' + p.year + '</dd><dt>Role</dt><dd>' + p.role + '</dd><dt>Client</dt><dd>' + p.client + '</dd><dt>Type</dt><dd>' + (p.cat === '2d' ? '2D animation' : 'Motion design') + '</dd><dt>Work</dt><dd>' + p.work + '</dd>';
+  document.title = p.title + ' — Adhithyan Sivakumar';
+}
+function frameRect() { return { left: W / 2 - CW / 2, top: H / 2 - CH / 2, width: CW, height: CH }; }
+function flyTo(img, from, to, dur, done) {
+  const fl = document.createElement('img'); fl.className = 'flyer'; fl.src = img; fl.alt = '';
+  Object.assign(fl.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
+  document.body.appendChild(fl);
+  const t0 = performance.now(), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const step = t => {
+    const p = reduce ? 1 : Math.min(1, (t - t0) / dur), e = ease(p);
+    for (const k of ['left', 'top', 'width', 'height']) fl.style[k] = (from[k] + (to[k] - from[k]) * e) + 'px';
+    if (p < 1) requestAnimationFrame(step); else { done && done(); fl.remove(); }
+  };
+  requestAnimationFrame(step);
+}
+function openProject(pi, animate, fromRect, gridJ) {
+  if (busy || openIdx === pi) return; busy = true; openIdx = pi;
+  playVideo(-1);
+  fill(pi);
+  history.replaceState(null, '', '#' + PROJECTS[pi].slug);
+  document.body.classList.add('is-open'); media.classList.remove('is-shown'); media.scrollTop = 0; panel.scrollTop = 0;
+  gframe.classList.remove('is-on');
+  ['h1', 'h2', '.lead', '.facts'].forEach(s => panel.querySelector(s).classList.add('pre'));
+  const reveal = () => ['h1', 'h2', '.lead', '.facts'].forEach((s, k) => inkIn(panel.querySelector(s), 120 * k, 850));
+  if (phone()) { setTimeout(reveal, 500); others = 0; kick(); busy = false; return; }
+  const first = media.querySelector('img');
+  const mw = innerWidth * 0.666667 - 49, to = { left: 25, top: 88, width: mw, height: mw / 1.6 };
+  const from = fromRect || frameRect();
+  openedFromGrid = gridJ !== undefined ? gridJ : -1;
+  if (openedFromGrid >= 0) gHide = openedFromGrid; else if (!fromRect) hideSlot = slotNow();
+  animOthers(0, 600);
+  flyTo(first.src, from, to, animate ? 1100 : 1, () => { media.classList.add('is-shown'); busy = false; });
+  setTimeout(reveal, 520);
+}
+function closeProject() {
+  if (busy || openIdx < 0) return; busy = true;
+  const pi = openIdx; openIdx = -1;
+  history.replaceState(null, '', location.pathname);
+  document.title = 'Portfolio — Adhithyan Sivakumar';
+  media.querySelectorAll('video').forEach(v => v.pause());
+  if (phone()) { document.body.classList.remove('is-open'); others = 1; hideSlot = 1e9; gHide = -1; kick(); busy = false; return; }
+  const first = media.querySelector('img'), r = first.getBoundingClientRect();
+  media.classList.remove('is-shown');
+  let to;
+  if (inGrid()) {
+    let j = list.indexOf(pi); if (j < 0) j = 0;
+    const rr = gridRect(j);
+    if (rr.top < G.top - 10 || rr.top + rr.height > H * 0.9) { gTarget = gScroll = Math.max(0, Math.min(gMax(), gScroll + rr.top - G.top)); }
+    gHide = j; to = gridRect(j);
+  } else {
+    // bring the project to the centre of the wall if it isn't there
+    if (projAt(slotNow()) !== pi) { const k = list.indexOf(pi); if (k >= 0) { const base = Math.round(scroll / PITCH); const cur = ((base % list.length) + list.length) % list.length; target = scroll = (base + (k - cur)) * PITCH; shown = -1; } }
+    hideSlot = slotNow(); to = frameRect();
+  }
+  kick();
+  document.body.classList.remove('is-open');
+  flyTo(first.src, { left: r.left, top: r.top, width: r.width, height: r.height }, to, 1000, () => { hideSlot = 1e9; gHide = -1; kick(); busy = false; });
+  setTimeout(() => animOthers(1, 700), 250);
+}
+function animOthers(to, dur) {
+  const from = others, t0 = performance.now();
+  const step = t => { const p = Math.min(1, (t - t0) / dur); others = from + (to - from) * (1 - Math.pow(1 - p, 3)); draw(); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+$('.back').addEventListener('click', e => { e.preventDefault(); closeProject(); });
+$('.pill.back2').addEventListener('click', e => { e.preventDefault(); closeProject(); });
+
+
+/* ---------- start ---------- */
+if (!gl || !compile()) {
+  document.body.classList.add('is-grid', 'no-gl');           // no WebGL2: a plain grid still shows everything
+  document.querySelector('.views').style.display = 'none';
+  buildFallback();
+} else {
+  size(); buildFallback();
+  loadAtlas().then(() => {
+    cv.classList.add('is-ready'); draw(); shown = -1; kick();
+    const slug = location.hash.slice(1), pi = PROJECTS.findIndex(p => p.slug === slug);
+    if (pi >= 0) { const k = list.indexOf(pi); target = scroll = k * PITCH; draw(); setCaption(pi); setTimeout(() => openProject(pi, true), 300); }
+  });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); draw(); }, 100); });
+}
+</script>
+<script>
+/* ---------- CRT TV frame: rounded screen with soft black edges and corner shading ---------- */
+(function () {
+  const c = document.createElement('canvas');
+  c.className = 'tv'; c.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(c);
+  const ctx = c.getContext('2d');
+  function draw() {
+    const vw = innerWidth, vh = innerHeight;
+    const q = 1 / Math.min(2, window.devicePixelRatio || 1);   // full resolution, so the corner curve is crisp
+    const W = Math.ceil(vw / q), H = Math.ceil(vh / q);
+    c.width = W; c.height = H;
+    const phone = vw < 810;
+    const s = Math.max(0.5, Math.min(1, vw / 1920));
+    const R = phone ? 5 : 40 * s;                    // screen corner radius (phone: nearly square, measured from the reference)
+    const SOFT = 2.2;                                // just enough to anti-alias the curve
+    const BOW_TOP = (phone ? 4 : 9) * s, BOW_SIDE = (phone ? 2 : 5) * s;   // CRT curvature: edges pull in toward the corners
+    const A_SIDE = phone ? 0.5 : 0.33, T_SIDE = phone ? 4 : 8 * s;   // side edges: strength, falloff
+    const A_TOP = phone ? 0.97 : 0.5, T_TOP = phone ? 28 : 13 * s;    // top/bottom edges (phone: deep fade, as on the reference)
+    const CR = 150 * s;                              // corner shading reach
+    const hw = vw / 2, hh = vh / 2;
+    const img = ctx.createImageData(W, H), d = img.data;
+    for (let j = 0; j < H; j++) {
+      const y = (j + 0.5) * q, v = (y - hh) / hh, qy0 = Math.abs(y - hh) - (hh - R);
+      for (let i = 0; i < W; i++) {
+        const x = (i + 0.5) * q, u = (x - hw) / hw;
+        const qx = Math.abs(x - hw) - (hw - R) + BOW_SIDE * v * v, qy = qy0 + BOW_TOP * u * u;
+        // signed distance to the rounded screen edge (positive = inside the screen)
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        const din = R - (Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0));
+        // how much the nearest edge is a top/bottom edge (1) or a side edge (0)
+        const wy = 1 / (1 + Math.exp(-(qy - qx) / (14 * s)));   // smooth blend, no seam at the corners
+        const A = A_SIDE + (A_TOP - A_SIDE) * wy, T = T_SIDE + (T_TOP - T_SIDE) * wy;
+        let edge;
+        if (phone) {   // phone: side and top/bottom fades combine like two layers, so the corners have no seam
+          const ds = hw - Math.abs(x - hw) - BOW_SIDE * v * v, dt = hh - Math.abs(y - hh) - BOW_TOP * u * u;
+          const es = A_SIDE * Math.exp(-Math.max(0, ds) / T_SIDE) + 0.35 * Math.exp(-Math.max(0, ds) / 0.9);   // soft fade + thin dark rim
+          const et = A_TOP * Math.exp(-Math.max(0, dt) / T_TOP);
+          const inner = 1 - (1 - Math.min(1, es)) * (1 - et);
+          edge = din >= 0 ? inner : inner + (1 - inner) * Math.min(1, -din / SOFT);
+        } else edge = din >= 0 ? A * Math.exp(-din / T) : A + (1 - A) * Math.min(1, -din / SOFT);
+        const dx = Math.min(x, vw - x), dy = Math.min(y, vh - y);
+        const corner = (phone ? 0.25 : 0.5) * Math.exp(-Math.pow(Math.hypot(dx, dy) / CR, 1.6));
+        const a = 1 - (1 - edge) * (1 - corner);
+        d[(j * W + i) * 4 + 3] = a * 255 | 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  let t; draw();
+  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
+})();
+
+</script>
+<script>
+/* ---------- Custom cursor: the frame's ink "+" ; a red ring grows over anything clickable ---------- */
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cur = document.createElement('div'); cur.className = 'cur'; cur.setAttribute('aria-hidden', 'true');
+  cur.innerHTML = '<span class="cur-ring"></span><span class="cur-cross"></span>';
+  document.body.appendChild(cur); document.documentElement.classList.add('has-cur');
+  const ring = cur.firstChild, cross = cur.lastChild;
+  let mx = -100, my = -100, rx = -100, ry = -100, craf = 0;
+  const follow = () => {
+    rx += (mx - rx) * (reduce ? 1 : 0.22); ry += (my - ry) * (reduce ? 1 : 0.22);
+    ring.style.transform = 'translate(' + rx + 'px,' + ry + 'px)';
+    craf = Math.abs(mx - rx) + Math.abs(my - ry) > 0.2 ? requestAnimationFrame(follow) : 0;
+  };
+  addEventListener('pointermove', e => {
+    mx = e.clientX; my = e.clientY;
+    cross.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
+    const t = e.target;
+    const text = t.closest && t.closest('input, textarea');
+    const hot = t.closest && t.closest('a, button, label.field, [role=button], canvas.is-hot');
+    cur.classList.toggle('is-text', !!text);
+    cur.classList.toggle('is-hot', !!hot && !text);
+    cur.classList.toggle('on-dark', !!(t.closest && t.closest('.submit')));
+    cur.classList.add('is-visible');
+    if (!craf) craf = requestAnimationFrame(follow);
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => cur.classList.remove('is-visible'));
+  addEventListener('pointerdown', () => cur.classList.add('is-down'));
+  addEventListener('pointerup', () => cur.classList.remove('is-down'));
+}
+</script>
+</body>
+</html>

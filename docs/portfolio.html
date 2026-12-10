@@ -336,12 +336,15 @@ vec4 grid(vec2 f, vec2 res){
   float Yn = Y / hz;
   float A = .58, WB = 1. - A, t = clamp((abs(Yn) - A) / WB, 0., 1.);
   float b = smoothstep(A, 1., abs(Yn));
-  float yc = Y + sign(Y) * 7. * hz * WB * (t*t*t - .5*t*t*t*t);   // content packs together as it rolls away
-  float xc = X;
-  // as a row rolls, its edge bows like a curved TV screen: the outer corners round off, the sides stay straight
+  float top = Y < 0. ? 1. : .4;   // the wave is strong at the top; the bottom stays nearly flat
+  float yc = Y + sign(Y) * (Y < 0. ? 7. : 1.) * hz * WB * (t*t*t - .5*t*t*t*t);   // content packs together as it rolls away
+  // a rolling row swells toward you like a wave crest: the picture widens near the top and the outer corner rolls over
+  float xc = X / (1. + .07 * b * top);
   float hwid = (uG2.x * uG.x + (uG2.x - 1.) * uG.y) * .5;
-  float xe = clamp(abs(X) / hwid, 0., 1.05);
-  float bow = .1 * res.y * b * pow(xe, 5.);
+  float xe = abs(xc) / hwid;
+  float bb = smoothstep(A, A + .3, abs(Yn)) * top;
+  float s2 = clamp((xe - .87) / .13, 0., 1.);
+  float bow = .2 * res.y * bb * (1. - sqrt(1. - s2 * s2));
   float y = yc + sign(Y) * bow + cz - uG2.y + uG2.z;
   float ca = 5. * b;
   vec4 cg = gridAt(xc, y, 1.2), cr = gridAt(xc, y - ca, 1.2), cbb = gridAt(xc, y + ca, 1.2);
@@ -377,8 +380,8 @@ function size() {
   CW = phone() ? W * 0.68 : W * 0.271; CH = CW / 1.6; GAP = phone() ? W * 0.05 : W * 0.0156; PITCH = CW + GAP;
   BEND = phone() ? { a: 0.66, k: 1.05, q: 2.2 } : { a: 0.82, k: 0.68, q: 1.35 };
   // grid, from the reference: two columns a third of the screen wide, 32px apart; caption band and row pitch scale with the column
-  const cols = phone() ? 1 : 2, colW = phone() ? W * 0.89 : W * 0.3328;
-  G = { cols, colW, gap: phone() ? 0 : W * 0.0167, capH: colW * (phone() ? 0.158 : 0.117), pitch: colW * (phone() ? 0.88 : 0.825), top: phone() ? H * 0.29 : H * 0.285, cz: H * 0.56, hz: H * 0.5 };
+  const cols = phone() ? 1 : 2, colW = phone() ? W * 0.89 : Math.min(W * 0.44, W * 0.228 + 201);
+  G = { cols, colW, gap: phone() ? 0 : W * 0.0115 + 10, capH: colW * (phone() ? 0.158 : 0.127), pitch: colW * (phone() ? 0.88 : 0.825), top: phone() ? H * 0.29 : H * 0.285, cz: H * 0.56, hz: H * 0.5 };
   if (gl) gl.viewport(0, 0, cv.width, cv.height);
   scroll = target = Math.round(target / (PITCH || 1)) * PITCH;
   gTarget = gScroll = Math.min(gScroll, gMax());
@@ -389,7 +392,7 @@ function loadAtlas() {
   const atlas = document.createElement('canvas'); atlas.width = COLS * CELL_W; atlas.height = ROWS * CELL_H;
   const ax = atlas.getContext('2d');
   // caption atlas: title, type, the little arrow and the thin line, in white on transparent
-  CAP_H = phone() ? 162 : 120; capPhone = phone();
+  CAP_H = phone() ? 162 : 130; capPhone = phone();
   const cap = document.createElement('canvas'); cap.width = COLS * CELL_W; cap.height = ROWS * CAP_H;
   const cx = cap.getContext('2d');
   const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
@@ -405,12 +408,12 @@ function loadAtlas() {
   return Promise.all([covers, fontsReady]).then(() => {
     PROJECTS.forEach((p, i) => {
       const x0 = (i % COLS) * CELL_W, y0 = Math.floor(i / COLS) * CAP_H;
-      const k = capPhone ? 1.85 : 1;   // phone: ~14px text under a card that fills the screen
+      const k = capPhone ? 1.85 : 1.07;   // phone: ~14px text under a card that fills the screen
       cx.fillStyle = 'rgba(246,235,211,1)'; cx.font = '600 ' + 27 * k + 'px Manrope, system-ui, sans-serif'; cx.textBaseline = 'alphabetic';
-      cx.fillText(p.title, x0 + 2, y0 + (capPhone ? 62 : 44));
+      cx.fillText(p.title, x0 + 2, y0 + (capPhone ? 62 : 52));
       cx.fillStyle = 'rgba(246,235,211,.68)'; cx.font = '500 ' + 27 * k + 'px Manrope, system-ui, sans-serif';
-      cx.fillText(p.type, x0 + 2, y0 + (capPhone ? 128 : 84));
-      const ay = capPhone ? 134 : 80, as = capPhone ? 22 : 14;
+      cx.fillText(p.type, x0 + 2, y0 + (capPhone ? 128 : 93));
+      const ay = capPhone ? 134 : 96, as = capPhone ? 22 : 14;
       cx.strokeStyle = 'rgba(246,235,211,.75)'; cx.lineWidth = 2.2 * (capPhone ? 1.5 : 1); cx.beginPath();          // ↘
       cx.moveTo(x0 + CELL_W - 12 - as, y0 + ay - as); cx.lineTo(x0 + CELL_W - 12, y0 + ay); cx.moveTo(x0 + CELL_W - 12, y0 + ay - as * .7); cx.lineTo(x0 + CELL_W - 12, y0 + ay); cx.lineTo(x0 + CELL_W - 12 - as * .7, y0 + ay); cx.stroke();
       cx.fillStyle = 'rgba(246,235,211,.26)'; cx.fillRect(x0, y0 + CAP_H - 4, CELL_W, 2);   // the thin line
@@ -551,8 +554,9 @@ function slotAtX(x) {
 function gridAt(x, y) {
   const X = x - W / 2, Xn = X / (W / 2), Y = y - G.cz - gVel * (0.3 * Xn + 0.12 * Xn * Xn), Yn = Y / G.hz, A = 0.58, WB = 0.42, t = Math.min(1, Math.max(0, (Math.abs(Yn) - A) / WB));
   const b = t * t * (3 - 2 * t);
-  const half = (G.cols * G.colW + (G.cols - 1) * G.gap) / 2, xe = Math.min(1.05, Math.abs(X) / half);
-  const yc = Y + Math.sign(Y) * 7 * G.hz * WB * (t ** 3 - 0.5 * t ** 4) + Math.sign(Y) * 0.1 * H * b * xe ** 5, xc = X;
+  const top = Y < 0 ? 1 : 0.4, half = (G.cols * G.colW + (G.cols - 1) * G.gap) / 2, xc = X / (1 + 0.07 * b * top), xe = Math.abs(xc) / half;
+  const tb = Math.min(1, Math.max(0, (Math.abs(Yn) - A) / 0.3)), bb = tb * tb * (3 - 2 * tb) * top, s2 = Math.min(1, Math.max(0, (xe - 0.87) / 0.13));
+  const yc = Y + Math.sign(Y) * (Y < 0 ? 7 : 1) * G.hz * WB * (t ** 3 - 0.5 * t ** 4) + Math.sign(Y) * 0.2 * H * bb * (1 - Math.sqrt(1 - s2 * s2));
   const yy = yc + G.cz - G.top + gScroll;
   const totalW = G.cols * G.colW + (G.cols - 1) * G.gap, lx = xc + totalW / 2;
   const c = Math.floor(lx / (G.colW + G.gap)), cxx = lx - c * (G.colW + G.gap), r = Math.floor(yy / G.pitch), ly = yy - r * G.pitch;

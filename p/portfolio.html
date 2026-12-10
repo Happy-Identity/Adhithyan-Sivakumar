@@ -180,10 +180,10 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="transitions.css?v=mxhnshs4">
-<script src="transitions.js?v=mxhnshs4"></script>
-<script src="vendor/gsap.min.js?v=mxhnshs4"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhnshs4">
+<link rel="stylesheet" href="transitions.css?v=mxhnwsxz">
+<script src="transitions.js?v=mxhnwsxz"></script>
+<script src="vendor/gsap.min.js?v=mxhnwsxz"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhnwsxz">
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
@@ -285,7 +285,7 @@ const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D uAtlas, uCap, uVid;
 uniform vec2 uRes; uniform vec3 uCard;
-uniform float uVidA;   // the playing video's width / height
+uniform float uVidA, uVidIn;   // the playing video's width / height; how far it has come in (0..1)
 uniform float uScroll, uZoom, uFade, uOthers, uHide, uN, uBendOn, uDpr, uA, uK, uQ, uMode, uAlpha, uHasVid, uVidProg, uGVel;
 uniform int uIdx[40]; uniform int uVidItem, uGHide;
 uniform vec4 uG; uniform vec4 uG2; uniform vec3 uGR;   // grid: colW, gap, pitch, capH | cols, top, scroll, centreY
@@ -297,12 +297,13 @@ vec3 itemRGB(int idx, vec2 uv){
   if (idx == uVidItem && uHasVid > .5) {   // the centre card: its banner, with the film playing inside in its own shape
     float ca = ${CELL_W / CELL_H};
     vec3 ban = textureLod(uAtlas, st, 3.5).rgb * .55;                      // the cover, soft and dimmed, as the banner
-    float sc = min(.84 * ca / uVidA, .84);                                  // the film fits inside 84 % of the card
+    float sc = min(.84 * ca / uVidA, .84) * (.93 + .07 * uVidIn);         // the film fits inside 84 % of the card, growing in
     vec2 sz = vec2(sc * uVidA / ca, sc), lo = .5 - sz / 2.;
     vec2 f = (uv - lo) / sz;
     vec2 dd = max(max(lo - uv, uv - (lo + sz)), 0.);
-    ban *= 1. - .45 * exp(-length(dd * vec2(ca, 1.)) * 28.);              // a soft shadow around the film
-    if (f.x >= 0. && f.y >= 0. && f.x <= 1. && f.y <= 1.) return texture(uVid, f).rgb;
+    vec3 full = textureLod(uAtlas, st, 0.).rgb;
+    ban = mix(full, ban * (1. - .45 * exp(-length(dd * vec2(ca, 1.)) * 28.)), uVidIn);   // the banner dims and softens as the film comes in
+    if (f.x >= 0. && f.y >= 0. && f.x <= 1. && f.y <= 1.) return mix(ban, texture(uVid, f).rgb, uVidIn);
     return ban;
   }
   return texture(uAtlas, st).rgb;
@@ -426,7 +427,7 @@ function compile() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   ['uAtlas', 'uCap', 'uVid', 'uRes', 'uCard', 'uScroll', 'uZoom', 'uFade', 'uOthers', 'uHide', 'uN', 'uBendOn', 'uDpr', 'uIdx', 'uA', 'uK', 'uQ',
-   'uMode', 'uAlpha', 'uVidA', 'uHasVid', 'uVidProg', 'uVidItem', 'uGHide', 'uG', 'uG2', 'uGVel', 'uGR'].forEach(n => u[n] = gl.getUniformLocation(prog, n));
+   'uMode', 'uAlpha', 'uVidA', 'uVidIn', 'uHasVid', 'uVidProg', 'uVidItem', 'uGHide', 'uG', 'uG2', 'uGVel', 'uGR'].forEach(n => u[n] = gl.getUniformLocation(prog, n));
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   return true;
 }
@@ -500,6 +501,7 @@ function loadAtlas() {
 }
 
 /* ---------- hover video: the card under the mouse plays its clip, straight into the GPU ---------- */
+let vidT0 = 0;
 let vidTex = null, vid = null, vidItem = -1, vidReady = false, capPhone = false, capTex = null;
 const vids = {};
 function playVideo(pi) {
@@ -513,7 +515,7 @@ function playVideo(pi) {
     v.src = 'work/' + PROJECTS[pi].slug + '.mp4'; vids[pi] = v;
   }
   vid = v; v.currentTime = 0;
-  const go = () => { if (vid === v) { vidReady = true; kick(); } };
+  const go = () => { if (vid === v) { if (!vidReady) vidT0 = performance.now(); vidReady = true; kick(); } };
   v.play().then(go, () => {});
   if (v.readyState >= 2) go(); else v.addEventListener('loadeddata', go, { once: true });
 }
@@ -535,6 +537,8 @@ function draw() {
   gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uOthers, others); gl.uniform1f(u.uHide, hideSlot);
   gl.uniform1f(u.uN, list.length); gl.uniform1f(u.uBendOn, 1);
   gl.uniform1f(u.uA, BEND.a); gl.uniform1f(u.uK, BEND.k); gl.uniform1f(u.uQ, BEND.q);
+  const vin = hasVid ? Math.min(1, (performance.now() - vidT0) / 420) : 0;
+  gl.uniform1f(u.uVidIn, vin * vin * (3 - 2 * vin));
   gl.uniform1i(u.uVidItem, vidItem); gl.uniform1f(u.uHasVid, hasVid ? 1 : 0);
   gl.uniform1f(u.uVidProg, vid && vid.duration ? vid.currentTime / vid.duration : 0);
   gl.uniform1i(u.uGHide, gHide); gl.uniform1f(u.uGVel, gVel);
@@ -568,7 +572,13 @@ function loop(now) {
   gVel += (gv - gVel) * kf(0.16); if (Math.abs(gVel) < 0.02 && gScroll === gTarget) gVel = 0;
   draw();
   const sl = slotNow();
-  if (!inGrid() && sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); if (!isOpen()) playVideo(projAt(sl)); }
+  if (!inGrid() && sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); if (!isOpen() && !canHover) playVideo(projAt(sl)); }
+  if (canHover && !inGrid() && !isOpen()) {   // mouse on the settled centre card: its film comes in; off it: the banner alone
+    const c = Math.round(scroll / PITCH);
+    const on = hx >= 0 && !dragging && Math.abs(hy - H / 2) < CH * 0.6 && slotAtX(hx) === c && Math.abs(scroll - target) < PITCH * 0.3;
+    const want = on ? projAt(c) : -1;
+    if (want !== vidItem) playVideo(want);
+  }
   placeGridFrame();
   const playing = vid && vidReady && !vid.paused;
   if (playing || scroll !== target || Math.abs(zoom - 1) > 0.0005 || fade !== fadeTarget || gmix !== gmixTarget || gScroll !== gTarget || gVel !== 0 || dragging || now - lastWheel < 200) raf = requestAnimationFrame(loop); else lastT = 0;
@@ -639,18 +649,19 @@ function clickAt(x, y) {
   if (i === Math.round(target / PITCH) && Math.abs(scroll - target) < PITCH * 0.2) { scroll = target; draw(); openProject(projAt(i), true); }
   else { target = i * PITCH; kick(); }
 }
-let gHover = -1;
+let gHover = -1, hx = -1, hy = -1;
 const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
 function hoverAt(x, y) {
   if (!canHover) return;
-  if (isOpen() || x < 0) { setHot(false); gHover = -1; if (!isOpen() && inGrid()) playVideo(-1); placeGridFrame(); return; }
+  if (isOpen() || x < 0) { setHot(false); gHover = -1; hx = -1; if (!isOpen()) playVideo(-1); placeGridFrame(); return; }
   if (inGrid()) {
     const h = gridAt(x, y);
     gHover = h ? h.j : -1; setHot(!!h);
     playVideo(h ? list[h.j] : -1); placeGridFrame(); return;
   }
   const onBand = Math.abs(y - H / 2) < CH * 0.6, i = onBand ? slotAtX(x) : null;
-  setHot(i !== null);   // the wall's video follows the centre card, not the mouse
+  setHot(i !== null);
+  hx = x; hy = y; kick();   // the loop brings the centre card's film in while the mouse is on it
 }
 function setHot(on) {
   cv.classList.toggle('is-hot', on);
@@ -887,7 +898,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   addEventListener('pointerup', () => cur.classList.remove('is-down'));
 }
 </script>
-<script src="vendor/lenis.min.js?v=mxhnshs4"></script>
-<script src="smooth.js?v=mxhnshs4"></script>
+<script src="vendor/lenis.min.js?v=mxhnwsxz"></script>
+<script src="smooth.js?v=mxhnwsxz"></script>
 </body>
 </html>

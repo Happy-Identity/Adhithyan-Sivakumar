@@ -918,7 +918,7 @@ window.HOME = {
       const steps = Math.max(3, Math.round(dur * 12)), p = Math.floor(o.p * steps) / steps;   // stop-motion steps
       if (p === shown) return; shown = p;
       const q = dir > 0 ? 1 - p : p;                       // 1 = all blob, 0 = crisp letters
-      const e = Math.pow(q, 1.3);
+      const e = Math.pow(q, .75);                          // the blob shape lasts, then the letters arrive late
       blur.setAttribute('stdDeviation', (fs * .26 * e).toFixed(2) + ' ' + (fs * .1 * e).toFixed(2));
       // a hard edge cut low, so the blurred word shows as a solid blob from the start, then swells into the letters
       fa.setAttribute('slope', q > 0.02 ? '16' : '1'); fa.setAttribute('intercept', q > 0.02 ? String(-(1.4 + 1.6 * e)) : '0');
@@ -936,7 +936,7 @@ window.HOME = {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const cam = new THREE.Camera(), scene = new THREE.Scene();
   const U = { uImg: { value: null }, uCover: { value: [1, 1, 0, 0] }, uGray: { value: playIntro ? 0 : 1 }, uColor: { value: playIntro ? 0 : 1 },
-              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 1.9 }, uDrift: { value: 0 } };
+              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.4 }, uDrift: { value: 0 } };
   const vert = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
   // the photo: dark → grainy black and white → colour bleeding in with a sideways smear
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false, vertexShader: vert,
@@ -947,16 +947,18 @@ void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
   vec2 t = uv * uCover.xy + uCover.zw;                                   // cover the screen
   vec3 c = texture(uImg, t).rgb;
-  float l = dot(texture(uImg, t).rgb, vec3(.299, .587, .114));
-  float g = h(gl_FragCoord.xy + floor(uT * 24.)) - .5;                 // film grain on the black-and-white stage
-  vec3 bw = vec3(clamp(l * 1.15 + g * .16, 0., 1.));
+  float l = 0.;                                                          // a soft, slightly blurred black-and-white picture
+  for (int i = 0; i < 8; i++) { float a = float(i) * .785; l += dot(texture(uImg, t + vec2(cos(a), sin(a)) * .004).rgb, vec3(.299, .587, .114)); }
+  l /= 8.;
+  float g = h(gl_FragCoord.xy + floor(uT * 24.)) - .5;
+  vec3 bw = vec3(clamp(.14 + l * .72 + g * .04, 0., 1.));            // soft and lightly grey, like the reference
   vec3 base = vec3(.118, .106, .098);                                    // the dark loading screen
   vec3 col = mix(base, bw, uGray);
   // colour arrives like the lights coming on: soft dark patches clear away and the room brightens (reference 4.7-5.4 s)
   vec2 q = uv * vec2(3.2, 2.2); vec2 i0 = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
   float n = mix(mix(h(i0), h(i0 + vec2(1, 0)), f.x), mix(h(i0 + vec2(0, 1)), h(i0 + vec2(1, 1)), f.x), f.y);
   float lit = smoothstep(n - .3, n + .3, uColor * 1.6 - .3);
-  vec3 cc = c * mix(.22, 1., lit) * mix(.55, 1., uColor);
+  vec3 cc = c * mix(.5, 1., lit) * mix(.7, 1., uColor);                // dim colour first, never a dip to black
   cc = mix(cc, vec3(dot(cc, vec3(.299, .587, .114))), (1. - uColor) * .5);   // a little grey at first, full colour at the end
   col = mix(col, cc, smoothstep(0., .25, uColor));
   o = vec4(col, 1.);
@@ -965,14 +967,15 @@ void main(){
   // the dust: specks drift in from all over and settle where the picture is brightest first
   let dust = null;
   function makeDust(pix, w, h) {
-    const n = innerWidth < 810 ? 32000 : 80000, pos = new Float32Array(n * 3), tgt = new Float32Array(n * 2), dl = new Float32Array(n);
+    const n = innerWidth < 810 ? 26000 : 60000, pos = new Float32Array(n * 3), tgt = new Float32Array(n * 2), dl = new Float32Array(n);
     let k = 0, guard = 0;
     while (k < n && guard++ < n * 40) {
       const x = Math.random() * w | 0, y = Math.random() * h | 0, i = (y * w + x) * 4;
       const l = (pix[i] * .299 + pix[i + 1] * .587 + pix[i + 2] * .114) / 255;
-      if (Math.random() > Math.pow(l, 1.25) * 1.6) continue;              // brighter = more specks
+      if (Math.random() > Math.pow(l, 2.6) * 3.2) continue;               // only where the picture is bright: the room stays dark
       tgt[k * 2] = x / w; tgt[k * 2 + 1] = y / h;
-      pos[k * 3] = Math.random(); pos[k * 3 + 1] = Math.random(); pos[k * 3 + 2] = Math.random();
+      const a = Math.random() * 6.283, r = .04 + Math.random() * .16;    // each speck starts a little way off and drifts in
+      pos[k * 3] = Math.cos(a) * r; pos[k * 3 + 1] = Math.sin(a) * r; pos[k * 3 + 2] = Math.random();
       dl[k] = (1 - l) * .55 + Math.random() * .25;                         // bright parts arrive first
       k++;
     }
@@ -986,11 +989,11 @@ uniform vec4 uCover; uniform float uT, uDust, uSize, uDpr, uDrift; out float va;
 void main(){
   float p = clamp((uT - dl) / .55, 0., 1.); p = 1. - pow(1. - p, 3.);
   vec2 s = (tgt - uCover.zw) / uCover.xy;                                // where this speck belongs, on screen (0..1)
-  vec2 from = position.xy + vec2(sin(position.z * 40. + uT * 3.), cos(position.z * 31. + uT * 2.)) * .04;
+  vec2 from = s + position.xy + vec2(sin(position.z * 40. + uT * 3.), cos(position.z * 31. + uT * 2.)) * .02;
   vec2 q = mix(from, s, p) + vec2(sin(uDrift * 2. + position.z * 9.), cos(uDrift * 1.7 + position.z * 7.)) * .0015 * (1. - p * .7);
   gl_Position = vec4(q.x * 2. - 1., 1. - q.y * 2., 0., 1.);
   gl_PointSize = uSize * uDpr * (.8 + position.z * .9);
-  va = (.35 + .65 * p) * uDust * smoothstep(0., .08, uT - dl + .08);
+  va = (.14 + .34 * p) * uDust * smoothstep(0., .1, uT - dl + .1);
 }`,
       fragmentShader: `precision highp float; in float va; out vec4 o;
 void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d)); o = vec4(vec3(.92) * a * va, a * va); }` }));
@@ -1034,11 +1037,11 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
     try { sessionStorage.setItem('home-intro', '1'); } catch (e) {}
     gsap.ticker.lagSmoothing(120, 33);   // a slow frame never makes the intro jump ahead
     const tl = gsap.timeline({ delay: .5 });
-    tl.add(nameWords.map((w, i) => ink(w, 1, i * .07, .42)), 0)                           // the name inks in, word by word
+    tl.add(nameWords.map((w, i) => ink(w, 1, i * .08, .62)), 0)                           // the name inks in, word by word
       .to(U.uDust, { value: 1, duration: .5 }, .3)
       .to(U.uT, { value: 1.45, duration: 2.4, ease: 'none' }, .3)                          // the dust gathers into the picture
       .to(U.uGray, { value: 1, duration: .7, ease: 'power1.in' }, 1.85)                     // dense grainy black and white
-      .to(U.uDust, { value: 0, duration: .5 }, 2.35)
+      .to(U.uDust, { value: 0, duration: .55 }, 2.0)
       .add(nameWords.map((w, i) => ink(w, -1, i * .05, .34)), 2.5)                         // the name melts back into blobs…
       .to(U.uColor, { value: 1, duration: .8, ease: 'power1.inOut' }, 2.6)                  // the lights come on
       .add(() => document.body.classList.remove('intro'), 2.95)                             // the menu appears

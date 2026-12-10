@@ -92,7 +92,14 @@ export default function Shell() {
       try { w?.focus() } catch {}
       router.push(ROUTE[k] + (opt.hash || ''), { scroll: false })
       const retire = () => {
-        if (o && from !== k) { place(o.el, false); o.el.getAnimations().forEach(a => a.cancel()); win(from)?.__shellSleep?.(); o.dirty = true }
+        if (o && from !== k) {
+          place(o.el, false); o.el.getAnimations().forEach(a => a.cancel())
+          const ow = win(from)
+          ow?.__shellSleep?.()
+          // About <-> Contacts: keep the screen we left and reset it, so the move back is ready at once
+          const pair = (from === 'about' && k === 'index') || (from === 'index' && k === 'about')
+          if (pair && ow?.__ptReset) { ow.__ptReset(); o.mode = 'embed'; o.dirty = false } else o.dirty = true
+        }
         place(t.el, true, 2); t.el.getAnimations().forEach(a => a.cancel())
         busy = false
         prepT = window.setTimeout(prepare, 1200)

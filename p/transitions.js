@@ -60,7 +60,7 @@
       setTimeout(() => de.classList.add('pt-arrive-rest'), 420);
       setTimeout(() => de.classList.remove('pt-arrive', 'pt-arrive-frame', 'pt-arrive-links', 'pt-arrive-rest'), 1600);
   };
-  if (embed && here === 'index.html') window.__ptArrive = () => { document.documentElement.classList.add('pt-arrive'); arriveContact(); };
+  if ((embed || shell) && here === 'index.html') window.__ptArrive = () => { document.documentElement.classList.add('pt-arrive'); arriveContact(); };
   if (arrive === 'from-about' && here === 'index.html' && !reduce) {
     document.documentElement.classList.add('pt-arrive');
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arriveContact); else arriveContact();
@@ -157,6 +157,20 @@
 
   // run the leaving animation, then change page (or, inside the app, hand over to the next screen)
   let leaving = false;
+  /* Inside the app the About and Contacts screens are kept (never reloaded), so they are ready the instant you
+     click back. After you leave one, put it back in the state the next move starts from. */
+  window.__ptReset = () => {
+    leaving = false;
+    document.documentElement.classList.remove('pt-leave', 'pt-showing', 'pt-arrive', 'pt-arrive-frame', 'pt-arrive-links', 'pt-arrive-rest');
+    const gone = touched.splice(0).filter((el, i, a) => a.indexOf(el) === i);
+    if (here === 'about.html') {            // the text waits for the grow-back, then inks in again
+      gone.forEach(el => { el.style.opacity = '0'; });
+      window.__ptAfterMorph = () => gone.forEach((el, i) => inkOut(el, i * 40, 520, true));
+    } else {                                // Contacts: everything but the portrait waits, exactly as on the first visit
+      document.documentElement.classList.add('pt-arrive');
+      gone.forEach(el => { el.style.filter = ''; el.style.opacity = ''; });
+    }
+  };
   const keyOf = p => p.replace(/\.html$/, '');
   const boxIn = w => {                     // where the Contacts portrait strip sits in that window
     try {

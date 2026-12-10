@@ -1346,14 +1346,15 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   const blur = smearF.querySelector('feGaussianBlur'), off = smearF.querySelector('feOffset');
   const phone = vw < 810;
   const split0 = splitX();
-  if (!phone) { colorEl.style.filter = 'url(#ptsmear)'; colorEl.style.zIndex = '2'; colorEl.style.clipPath = 'none'; const me = split0 - 0.42 * faceW / S1; colorEl.style.webkitMaskImage = colorEl.style.maskImage = 'linear-gradient(to right, #000 0, #000 ' + (me - 40) + 'px, transparent ' + me + 'px)'; }
+  if (!phone && !rev) { colorEl.style.filter = 'url(#ptsmear)'; colorEl.style.zIndex = '2'; colorEl.style.clipPath = 'none'; const me = split0 - 0.42 * faceW / S1; colorEl.style.webkitMaskImage = colorEl.style.maskImage = 'linear-gradient(to right, #000 0, #000 ' + (me - 40) + 'px, transparent ' + me + 'px)'; }
   cv.style.transition = 'opacity .35s ease'; cv.style.opacity = '1';   // phone keeps its dots faint behind the text; the strip needs them full
   tilt.style.transformOrigin = '0 0';
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = (rev ? (phone ? 900 : 820) : (phone ? 820 : 760)) * (window.__ptSlow || 1), t0 = performance.now();
+  const dur = (rev ? (phone ? 900 : 700) : (phone ? 820 : 760)) * (window.__ptSlow || 1), t0 = performance.now();
   const step = now => {
     const tt = window.__ptP != null ? window.__ptP : Math.min(1, (now - t0) / dur), p = rev ? 1 - tt : tt, e = ease(p);   // __ptP: test hook to hold a frame; rev plays it backwards
+    if (rev && !phone) return revStep(now, tt);
     // the dots sweep across the colour half in the first part, so the whole face ends up dotted like the strip
     const sp = split0 * (1 - (phone ? Math.min(1, p / 0.45) : ease(Math.min(1, p / 0.22))));
     if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); glDraw(now); if (!raf) render(); }
@@ -1375,6 +1376,24 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   };
   /* phone, from the reference's phone recording (20 fps): the picture's bottom edge rises up the screen,
      then the picture shrinks toward the top strip while the colour turns into dots from the bottom up */
+  /* desktop, Contacts -> About (reference, 30 fps): the strip grows back to the full dotted face in ~0.15 s,
+     then the colour wipes in from the left with a streaky edge until it reaches the middle of the face */
+  const revStep = (now, tt) => {
+    const a = ease(Math.min(1, tt / 0.24));
+    const S = lerp(S1, S0, a), Tx = lerp(T1x, T0x, a), Ty = lerp(T1y, T0y, a);
+    tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
+    stage.style.clipPath = `inset(${lerp(box.T, 0, a)}px ${lerp(vw - box.L - box.W, 0, a)}px ${lerp(vh - box.T - box.H, 0, a)}px ${lerp(box.L, 0, a)}px)`;
+    const w = ease(Math.min(1, Math.max(0, (tt - 0.22) / 0.72)));
+    const wipe = split0 * w;
+    if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(wipe)); glDraw(now); if (!raf) render(); }
+    colorEl.style.filter = 'url(#ptsmear)';
+    blur.setAttribute('stdDeviation', (34 * (1 - w)).toFixed(1) + ' 0');
+    off.setAttribute('dx', '0');
+    colorEl.style.opacity = tt < 0.22 ? '0' : '1';
+    colorEl.style.zIndex = '2';
+    colorEl.style.clipPath = `inset(0 ${Math.max(0, vw - wipe)}px 0 0)`;
+    if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
+  };
   const phoneStep = (now, p, tt) => {
     const a = ease(Math.min(1, p / 0.5));                    // bottom edge rises
     const g = ease(Math.max(0, (p - 0.3) / 0.7));            // shrink + slide into the strip

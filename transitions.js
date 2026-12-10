@@ -104,11 +104,11 @@
     if (reduce) return go();
     const els = textToDissolve();
     if (here === 'about.html' && to === 'index.html' && window.__morphToContact) {
-      els.forEach((el, i) => inkOut(el, i * 15, 170));          // the reference blobs the text away in ~0.12 s
+      els.forEach((el, i) => inkOut(el, i * 15, 240));          // the reference blobs the text away first (~0.25 s)
       setTimeout(() => window.__morphToContact().then(ok => {
         if (ok) { try { sessionStorage.setItem('pt-arrive', 'from-about'); } catch (e) {} go(); }
         else setTimeout(go, 120);
-      }), 60);
+      }), 230);
       return;
     }
     if (here === 'index.html' && to === 'about.html') {      // Contacts -> About: links blob away, the frame and form fade, then About grows the strip back

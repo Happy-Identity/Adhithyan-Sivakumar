@@ -901,11 +901,11 @@ body.about { background: var(--paper); }
 }
 </style>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="transitions.css?v=mxhk01ah">
-<script src="transitions.js?v=mxhk01ah"></script>
-<script src="vendor/gsap.min.js?v=mxhk01ah"></script>
-<script src="vendor/three.min.js?v=mxhk01ah"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhk01ah">
+<link rel="stylesheet" href="transitions.css?v=mxhl5ndb">
+<script src="transitions.js?v=mxhl5ndb"></script>
+<script src="vendor/gsap.min.js?v=mxhl5ndb"></script>
+<script src="vendor/three.min.js?v=mxhl5ndb"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhl5ndb">
 </head>
 <body class="about">
 <div class="stage" aria-hidden="true">
@@ -1008,7 +1008,7 @@ const light2d = document.createElement('canvas'), dark2d = document.createElemen
 const U = {
   uPhoto: { value: null }, uMask: { value: null }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uImg: { value: [0, 0, 1, 1] },
   uSplit: { value: 0 }, uT: { value: 0 }, uFade: { value: 0 }, uClip: { value: [-1e5, -1e5, 1e5, 1e5] },
-  uPhone: { value: 0 }, uSmooth: { value: 0 }, uStreak: { value: 0 }, uEye: { value: [0, 0, 1] }, uHB: { value: 1e5 }, uColorO: { value: 1 }, uDotsO: { value: 1 }, uMaskSize: { value: [1, 1] }, uBrush: { value: 0 },
+  uPhone: { value: 0 }, uSmooth: { value: 0 }, uStreak: { value: 0 }, uEye: { value: [0, 0, 1] }, uHB: { value: 1e5 }, uColorO: { value: 1 }, uDotsO: { value: 1 }, uMaskSize: { value: [1, 1] }, uBrush: { value: 0 }, uSpeck: { value: null }, uG: { value: [1, 1] },
 };
 window.__aboutU = U;
 let three = null, glReady = false, maskTex = null, maskData = null;
@@ -1020,22 +1020,12 @@ if (window.THREE) try {
     glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: `in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `precision highp float; precision highp int;
-uniform sampler2D uPhoto, uMask;
-uniform vec2 uRes, uMaskSize; uniform vec4 uImg, uClip;
+uniform sampler2D uPhoto, uMask, uSpeck;
+uniform vec2 uRes, uMaskSize, uG; uniform vec4 uImg, uClip;
 uniform float uDpr, uSplit, uT, uFade, uPhone, uHB, uColorO, uDotsO, uBrush, uSmooth, uStreak;
 uniform vec3 uEye;   // eyes centre and eye distance, in layer CSS px
 out vec4 o;
-uint pcg(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
-  v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v.x; }
-float hf(uvec3 v){ return float(pcg(v) >> 8u) / 16777215.; }
-float speck(vec2 c){                       // one speck's noise, centred: turns from one random value to the next
-  uvec2 q = uvec2(c + 4096.);
-  float t = uT + hf(uvec3(q, 7777u)) * 4.; // each speck on its own clock
-  float s = floor(t), w = t - s; uint si = uint(s);
-  float a = hf(uvec3(q, si)) - .5, b = hf(uvec3(q, si + 1u)) - .5;
-  float g = w * 1.5707963;
-  return a * cos(g) + b * sin(g);
-}
+float sp(vec2 c){ ivec2 q = ivec2(clamp(c, vec2(0.), uG - 1.)); return texelFetch(uSpeck, ivec2(q.x, int(uG.y) - 1 - q.y), 0).r - .5; }
 void main(){
   vec2 css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;      // CSS px of the portrait layer, from the top
   if (css.x < uClip.x || css.y < uClip.y || css.x > uClip.z || css.y > uClip.w) { o = vec4(0.); return; }
@@ -1049,7 +1039,7 @@ void main(){
   if (uFade > .5) { float f = 1. - .92 * smoothstep(.54, .66, css.x / (uRes.x / uDpr)); kL *= f; kD *= f; }
   vec2 g = floor(css);
   float n = 0.;                             // 3x3 box of specks = the soft 2-3 px clusters
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) n += speck(g + vec2(float(i), float(j)));
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) n += sp(g + vec2(float(i), float(j)));
   n = clamp(.5 + (n / 9.) / (.0962 * 2.8), 0., 1.);
   float vL = kL < .03 ? 0. : clamp(kL + (n - .5) * .62 * min(1., kL * 4.), 0., 1.);
   float vD = kD < .03 ? 0. : clamp(kD + (n - .5) * .62 * min(1., kD * 4.), 0., 1.);
@@ -1087,15 +1077,39 @@ void main(){
   o = vec4(col, 1.);
 }`,
   });
+  // each speck's noise, once per CSS pixel, into a small texture (the main pass reads 9 of these per pixel)
+  const SU = { uT: U.uT, uG: U.uG };
+  const smat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, uniforms: SU, depthTest: false, depthWrite: false,
+    vertexShader: `in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }`,
+    fragmentShader: `precision highp float; precision highp int;
+uniform float uT; uniform vec2 uG; out vec4 o;
+uint pcg(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v.x; }
+float hf(uvec3 v){ return float(pcg(v) >> 8u) / 16777215.; }
+void main(){
+  vec2 c = vec2(floor(gl_FragCoord.x), uG.y - 1. - floor(gl_FragCoord.y));
+  uvec2 q = uvec2(c + 4096.);
+  float t = uT + hf(uvec3(q, 7777u)) * 4.;  // each speck on its own clock
+  float s = floor(t), w = t - s; uint si = uint(s);
+  float a = hf(uvec3(q, si)) - .5, b = hf(uvec3(q, si + 1u)) - .5;
+  float g = w * 1.5707963;
+  o = vec4(clamp(a * cos(g) + b * sin(g) + .5, 0., 1.), 0., 0., 1.);
+}`,
+  });
+  const sscene = new THREE.Scene(); sscene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), smat));
+  const srt = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
+  U.uSpeck.value = srt.texture;
   const scene = new THREE.Scene(), cam = new THREE.Camera();
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
-  three = { renderer, scene, cam };
+  three = { renderer, scene, cam, sscene, srt };
   colorEl.style.display = 'none';                                       // the shader draws the colour photo itself
 } catch (e) { console.warn('three', e); three = null; }
 function glDraw(now) {
   if (!three) return;
   if (!reduce) U.uT.value = (now / 1000 * GRAIN_RATE) % 65536;
-  three.renderer.render(three.scene, three.cam);
+  three.renderer.setRenderTarget(three.srt); three.renderer.render(three.sscene, three.cam);
+  three.renderer.setRenderTarget(null); three.renderer.render(three.scene, three.cam);
 }
 let buildId = 0;
 const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
@@ -1194,6 +1208,7 @@ function build() {
   const textFade = innerWidth >= 810 ? (u => 1 - 0.92 * smooth01((u - 0.54) / 0.12)) : null;   // keep the text column almost clean
   if (three) {   // upload the photo once; the shader does the rest every frame
     if (!U.uPhoto.value) { const t = new THREE.Texture(img); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; U.uPhoto.value = t; }
+    three.srt.setSize(GW, GH); U.uG.value = [GW, GH];
     U.uRes.value = [W, H]; U.uDpr.value = dpr; U.uImg.value = [cx, cy, cw, ch];
     U.uEye.value = [cx + window.__face.ex * sc, cy + window.__face.ey * sc, window.__face.ed * sc];
     U.uSplit.value = splitX(); U.uFade.value = textFade ? 1 : 0; U.uPhone.value = phone ? 1 : 0;
@@ -1668,7 +1683,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxhk01ah"></script>
-<script src="smooth.js?v=mxhk01ah"></script>
+<script src="vendor/lenis.min.js?v=mxhl5ndb"></script>
+<script src="smooth.js?v=mxhl5ndb"></script>
 </body>
 </html>

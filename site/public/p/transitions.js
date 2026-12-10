@@ -188,7 +188,7 @@
     if (shell) {
       const fw = shell.win(keyOf(to), 'embed');
       if (here === 'about.html' && to === 'index.html' && window.__morphToContact && fw && fw.__ptArrive && scrollY < innerHeight * 0.5) {
-        shell.wake('index');                                    // Contacts starts drawing underneath, out of sight
+        setTimeout(() => shell.wake('index'), 760);             // Contacts starts drawing near the end of the move, not during it
         if (window.__ptSmooth) window.__ptSmooth(true, 0.18);   // reference: the dots first smooth out into a grey photo
         els.forEach((el, i) => inkOut(el, 120 + i * 8, 200));   // then the text blobs away (~0.2 s)
         setTimeout(() => window.__morphToContact({ box: boxIn(fw) || undefined }).then(ok => {

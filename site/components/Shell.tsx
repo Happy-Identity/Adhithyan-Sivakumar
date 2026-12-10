@@ -99,7 +99,8 @@ export default function Shell() {
           ow?.__shellSleep?.()
           // About <-> Contacts: keep the screen we left and reset it, so the move back is ready at once
           const pair = (from === 'about' && k === 'index') || (from === 'index' && k === 'about')
-          if (pair && ow?.__ptReset) { ow.__ptReset(); o.mode = 'embed'; o.dirty = false } else o.dirty = true
+          const hp = (from === 'home' && k === 'portfolio') || (from === 'portfolio' && k === 'home')
+          if (pair && ow?.__ptReset) { ow.__ptReset(); o.mode = 'embed'; o.dirty = false } else if (hp) o.dirty = false; else o.dirty = true
         }
         place(t.el, true, 2); t.el.getAnimations().forEach(a => a.cancel())
         busy = false
@@ -155,14 +156,37 @@ export default function Shell() {
       w?.__shellWake?.()
       if (hash && w) try { w.location.replace(w.location.pathname + w.location.search + hash) } catch {}
       if (reduce) return show(k, { hash })
-      const o = frames[active], fromHome = active === 'home'
-      // reference: the old screen leans in a touch and is gone in a blink; the new one lands from very close,
-      // out of focus and split into red / yellow fringes, and settles in under a second
-      if (fromHome) o?.el.animate([{ transform: 'none' }, { transform: 'scale(1.08)' }],   // stays under the new one as it fades in
-        { duration: 420, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' })
-      else o?.el.animate([{ transform: 'none', filter: 'none', opacity: 1 }, { transform: 'scale(1.45)', filter: 'blur(18px) saturate(1.25)', opacity: 0 }],
+      const o = frames[active], from = active
+      if ((from === 'home' && k === 'portfolio') || (from === 'portfolio' && k === 'home')) {
+        // reference (23-42 video): one camera move between two layers. Forward, Home pulls back a little and
+        // blurs, then Portfolio arrives from very close and settles; back to Home (the name, top left) is the
+        // same move in reverse: Portfolio rushes toward you, Home comes in slightly small and grows to fit.
+        const fwd = from === 'home'
+        const ease = (t: number) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+        const out = fwd ? { s: .92, b: 7, d: 380 } : { s: 1.9, b: 14, d: 430 }
+        const inn = fwd ? { s: 1.9, b: 14, d: 640, at: 300 } : { s: .92, b: 8, d: 680, at: 330 }
+        const t0 = performance.now(), oe = o?.el, ne = f.el
+        ne.style.opacity = '0'
+        const step = (now: number) => {
+          const t = now - t0
+          if (oe) {   // the screen we leave: eases in, keeps going under the new one
+            const p = Math.min(1, t / out.d), e = fwd ? ease(p * .5) * 2 : p * p * p
+            oe.style.transform = `scale(${1 + (out.s - 1) * e})`; oe.style.filter = `blur(${(out.b * e).toFixed(2)}px)`
+          }
+          const q = Math.max(0, t - inn.at), p2 = Math.min(1, q / inn.d), e2 = 1 - Math.pow(1 - p2, 3.2)
+          ne.style.opacity = String(Math.min(1, q / 110))
+          ne.style.transform = `scale(${inn.s + (1 - inn.s) * e2})`
+          ne.style.filter = p2 < 1 ? `blur(${(inn.b * Math.pow(1 - e2, 1.4)).toFixed(2)}px)` : ''
+          if (p2 < 1) requestAnimationFrame(step)
+          else { ne.style.transform = ''; ne.style.filter = ''; ne.style.opacity = '1'; if (oe) { oe.style.transform = ''; oe.style.filter = '' } }
+        }
+        requestAnimationFrame(step)
+        show(k, { hash, holdOld: inn.at + inn.d + 40 })
+        return
+      }
+      o?.el.animate([{ transform: 'none', filter: 'none', opacity: 1 }, { transform: 'scale(1.45)', filter: 'blur(18px) saturate(1.25)', opacity: 0 }],
         { duration: 550, easing: 'cubic-bezier(.55,0,.75,.25)', fill: 'forwards' })
-      land(f.el, fromHome ? 130 : 100)
+      land(f.el, 100)
       show(k, { hash, holdOld: 960 })
     }
 

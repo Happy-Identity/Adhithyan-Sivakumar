@@ -187,7 +187,7 @@
 
     if (shell) {
       const fw = shell.win(keyOf(to), 'embed');
-      if (here === 'home.html' && to === 'portfolio.html') return go();   // reference: no text melt, the screens cross at once
+      if ((here === 'home.html' && to === 'portfolio.html') || (here === 'portfolio.html' && to === 'home.html')) return go();   // reference: no text melt, one camera move
       if (here === 'about.html' && to === 'index.html' && window.__morphToContact && fw && fw.__ptArrive && scrollY < innerHeight * 0.5) {
         setTimeout(() => shell.wake('index'), 760);             // Contacts starts drawing near the end of the move, not during it
         if (window.__ptSmooth) window.__ptSmooth(true, 0.18);   // reference: the dots first smooth out into a grey photo

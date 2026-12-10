@@ -1143,6 +1143,7 @@ function build() {
   const cw = img.naturalWidth * sc, ch = img.naturalHeight * sc;
   let cx = split - FACE_X * cw, cy = vh * (phone ? 0.4 : EYES_AT) - FACE_EYES_Y * ch;
   cx = Math.min(0, Math.max(vw - cw, cx)); cy = Math.min(0, Math.max(vh - ch, cy));
+  window.__aboutMap = { cx, cy, sc };   // photo position, used by the morph into the Contacts portrait
   colorEl.style.backgroundSize = cw + 'px ' + ch + 'px';
   colorEl.style.backgroundPosition = cx + 'px ' + cy + 'px';
   const SW = Math.ceil(W / 2), SH = Math.ceil(H / 2);
@@ -1261,6 +1262,7 @@ document.addEventListener('pointerleave', () => { last = null; });
   const el = document.querySelector('.stage-tilt');
   let tx = 0, ty = 0, cx = 0, cy = 0, run = 0;   // target / current mouse offset from centre, -1..1
   const apply = () => {
+    if (window.__ptFreeze) return;
     const X = -cx * 10, Y = -cy * 16;
     tiltState.x = X; tiltState.y = Y;
     el.style.transform = `perspective(1400px) translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) rotateX(${(cy * 2.4).toFixed(3)}deg) rotateY(${(-cx * 1.8).toFixed(3)}deg) rotateZ(${(cx * 0.35).toFixed(3)}deg) scale(${tiltState.s})`;
@@ -1289,24 +1291,90 @@ document.addEventListener('pointerleave', () => { last = null; });
   addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(upd); }, { passive: true });
   addEventListener('resize', upd); upd();
 })();
-// leaving for Contacts (from the reference): the colour half turns into dots before the face shrinks into the strip
-window.__spreadDots = ms => {
-  const s0 = splitX(), t0 = performance.now();
-  const step = t => {
-    const p = Math.min(1, (t - t0) / ms), e = p * p * (3 - 2 * p), s = s0 * (1 - e);
-    document.documentElement.style.setProperty('--split', s + 'px');
-    if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(s)); glDraw(t); }
-    splitDev = s * dpr;
-    if (!raf) render();
-    if (p < 1) requestAnimationFrame(step);
+/* ---------- About -> Contacts, measured from the reference recording (30 fps):
+   the text blobs away in ~0.12 s, then the whole portrait shrinks and slides into the exact spot of the
+   Contacts eyes strip (~0.5 s): the frame closes in to the face and then to the eyes band, the colour half
+   smears sideways into streaks and fades, the dotted face stays. Then the page changes underneath. ---------- */
+const EYES_CROP = { x: 368, y: 368, w: 690, h: 180 };   // where adhi-eyes.jpg sits inside adhi.jpg (measured)
+let contactBox = null;
+function measureContact() {   // lay the Contacts page out invisibly at this window size and read where its portrait is
+  const f = document.createElement('iframe');
+  f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+  Object.assign(f.style, { position: 'fixed', left: '-300vw', top: '0', width: innerWidth + 'px', height: innerHeight + 'px', border: '0', visibility: 'hidden', pointerEvents: 'none' });
+  f.src = 'index.html?measure=1';
+  f.onload = () => setTimeout(() => {
+    try {
+      const d = f.contentDocument, el = d.getElementById('portrait'), st = d.getElementById('stipple');
+      const r = el.getBoundingClientRect();
+      const m = st ? new DOMMatrixReadOnly(f.contentWindow.getComputedStyle(st).transform) : null;
+      contactBox = { L: r.left, T: r.top, W: r.width, H: r.height, s: m && m.a > 0 ? m.a : 1, vw: innerWidth, vh: innerHeight };
+    } catch (e) {}
+    f.remove();
+  }, 600);
+  document.body.appendChild(f);
+}
+if (!new URLSearchParams(location.search).has('measure')) {
+  setTimeout(measureContact, 1500);
+  let mt; addEventListener('resize', () => { clearTimeout(mt); contactBox = null; mt = setTimeout(measureContact, 800); });
+}
+const smearF = (() => {
+  const n = 'http://www.w3.org/2000/svg', sv = document.createElementNS(n, 'svg');
+  sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.style.position = 'absolute';
+  sv.innerHTML = '<filter id="ptsmear" x="-60%" y="0" width="160%" height="100%"><feGaussianBlur stdDeviation="0 0"/><feOffset dx="0"/></filter>';
+  document.body.appendChild(sv);
+  return sv.querySelector('filter');
+})();
+window.__morphToContact = () => new Promise(done => {
+  const map = window.__aboutMap, box = contactBox;
+  if (!map || !box || box.vw !== innerWidth || box.vh !== innerHeight || scrollY > innerHeight * 0.5) return done(false);
+  window.__ptFreeze = true;
+  const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
+  const vw = innerWidth, vh = innerHeight;
+  const st = vw < 810 ? 1 : tiltState.s, tx = vw < 810 ? 0 : tiltState.x, ty = vw < 810 ? 0 : tiltState.y;
+  // photo pixel u -> screen now: A + u * B ; in the Contacts strip: A2 + u * B2 (cover of the eyes crop, with its slight zoom)
+  const B = map.sc * st;
+  const Ax = vw / 2 + tx + (map.cx - vw / 2) * st, Ay = vh / 2 + ty + (map.cy - vh / 2) * st;
+  const B2 = Math.max(box.W / EYES_CROP.w, box.H / EYES_CROP.h) * box.s;
+  const A2x = box.L + box.W / 2 - (EYES_CROP.x + EYES_CROP.w / 2) * B2, A2y = box.T + box.H / 2 - (EYES_CROP.y + EYES_CROP.h / 2) * B2;
+  const k = B2 / B;
+  // in the tilt layer's own coordinates (origin 0 0): p -> T + S p
+  const S0 = st, T0x = vw / 2 + tx - vw / 2 * st, T0y = vh / 2 + ty - vh / 2 * st;
+  const S1 = k * st, T1x = k * T0x + (A2x - k * Ax), T1y = k * T0y + (A2y - k * Ay);
+  // the frame closes from the full screen to a face-sized box, then to the strip
+  const faceW = box.W * 0.62, faceH = box.H * 2.4, fcx = box.L + box.W / 2, fcy = box.T + box.H * 0.62;
+  const blur = smearF.querySelector('feGaussianBlur'), off = smearF.querySelector('feOffset');
+  colorEl.style.filter = 'url(#ptsmear)';
+  cv.style.transition = 'opacity .35s ease'; cv.style.opacity = '1';   // phone keeps its dots faint behind the text; the strip needs them full
+  tilt.style.transformOrigin = '0 0';
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const dur = 560, t0 = performance.now(), split0 = splitX();
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), e = ease(p);
+    // the dots sweep across the colour half in the first part, so the whole face ends up dotted like the strip
+    const sp = split0 * (1 - Math.min(1, p / 0.45));
+    if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); glDraw(now); if (!raf) render(); }
+    const S = lerp(S0, S1, e), Tx = lerp(T0x, T1x, e), Ty = lerp(T0y, T1y, e);
+    tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
+    // clip: first to a face box (by 60% of the way), then to the strip
+    const a = ease(Math.min(1, p / 0.6)), b = ease(Math.max(0, (p - 0.45) / 0.55));
+    const l1 = lerp(0, fcx - faceW / 2, a), r1 = lerp(vw, fcx + faceW / 2, a), t1 = lerp(0, fcy - faceH / 2, a), b1 = lerp(vh, fcy + faceH / 2, a);
+    const L = lerp(l1, box.L, b), R = lerp(r1, box.L + box.W, b), T = lerp(t1, box.T, b), Bo = lerp(b1, box.T + box.H, b);
+    stage.style.clipPath = `inset(${T}px ${vw - R}px ${vh - Bo}px ${L}px)`;
+    // colour half: streaks sideways and fades
+    blur.setAttribute('stdDeviation', (60 * Math.min(1, p * 1.8)).toFixed(1) + ' 0');
+    off.setAttribute('dx', (-40 * Math.min(1, p * 1.6)).toFixed(1));
+    colorEl.style.opacity = Math.max(0, 1 - p / 0.7).toFixed(3);
+    if (p < 1) requestAnimationFrame(step); else done(true);
   };
   requestAnimationFrame(step);
-};
-window.__restoreDots = () => {
-  document.documentElement.style.removeProperty('--split');
-  const s = splitX();
-  if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(s)); glDraw(performance.now()); }
-  splitDev = s * dpr; if (!raf) render();
+});
+window.__restoreMorph = () => {
+  window.__ptFreeze = false;
+  const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
+  stage.style.clipPath = ''; tilt.style.removeProperty('transform'); tilt.style.transformOrigin = '';
+  colorEl.style.filter = ''; colorEl.style.opacity = ''; cv.style.opacity = ''; cv.style.transition = '';
+  if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(splitX())); glDraw(performance.now()); if (!raf) render(); }
 };
 img.onload = build; img.src = PHOTO;
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });

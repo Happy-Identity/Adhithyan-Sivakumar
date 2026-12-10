@@ -13,6 +13,22 @@
 
   // the styles live in transitions.css, linked in each page's <head> (the opt-in must be there from the start)
 
+  // arriving on Contacts after the About morph: the portrait is already in place; its frame draws in,
+  // then the links ink in and the rest of the page fades up (as in the reference)
+  let arrive = null;
+  try { arrive = sessionStorage.getItem('pt-arrive'); sessionStorage.removeItem('pt-arrive'); } catch (e) {}
+  if (arrive === 'from-about' && here === 'index.html' && !reduce) {
+    document.documentElement.classList.add('pt-arrive');
+    const start = () => {
+      const de = document.documentElement;
+      setTimeout(() => de.classList.add('pt-arrive-frame'), 60);
+      setTimeout(() => document.querySelectorAll('.social a').forEach((el, i) => { el.style.opacity = '0'; de.classList.add('pt-arrive-links'); inkOut(el, i * 60, 520, true); }), 260);
+      setTimeout(() => de.classList.add('pt-arrive-rest'), 420);
+      setTimeout(() => de.classList.remove('pt-arrive', 'pt-arrive-frame', 'pt-arrive-links', 'pt-arrive-rest'), 1600);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  }
+
   // which kind of transition: set on the arriving page (it owns the animation) and on the leaving one
   const kind = (from, to) => {
     const pair = [from, to].sort().join('|');
@@ -38,7 +54,7 @@
   const svgNS = 'http://www.w3.org/2000/svg';
   let defs = null, fid = 0;
   const touched = [];
-  function inkOut(el, delay, dur) {
+  function inkOut(el, delay, dur, back) {
     if (!defs) {
       defs = document.createElementNS(svgNS, 'svg');
       defs.setAttribute('width', '0'); defs.setAttribute('height', '0'); defs.style.position = 'absolute';
@@ -52,11 +68,12 @@
     el.style.filter = 'url(#' + f.id + ')'; touched.push(el);
     const t0 = performance.now() + delay;
     const step = t => {
-      const p = Math.min(1, Math.max(0, (t - t0) / dur)), q = Math.pow(p, 1.4), k = 15 * q;
+      let p = Math.min(1, Math.max(0, (t - t0) / dur)); const done = p >= 1; if (back) p = 1 - p;
+      const q = back ? Math.pow(p, 2.2) : Math.pow(p, 1.4), k = 15 * q;
       blur.setAttribute('stdDeviation', (8 * big * q).toFixed(2) + ' ' + (2 * big * q).toFixed(2));
       fa.setAttribute('slope', (1 + k).toFixed(3)); fa.setAttribute('intercept', (-0.38 * k).toFixed(3));
       el.style.opacity = (p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1).toFixed(3);
-      if (p < 1) requestAnimationFrame(step);
+      if (!done) requestAnimationFrame(step); else if (back) { el.style.filter = ''; el.style.opacity = ''; f.remove(); }
     };
     requestAnimationFrame(step);
   }
@@ -79,20 +96,25 @@
     if (!document.startViewTransition && !('onpagereveal' in window)) return;   // no transitions here: plain link
     e.preventDefault();
     if (leaving) return; leaving = true;
-    let wait = 0;
-    if (!reduce) {
-      const els = textToDissolve();
-      els.forEach((el, i) => inkOut(el, i * 40, 380));
-      if (els.length) wait = 380 + Math.min(els.length, 6) * 40;
-      if (here === 'about.html' && to === 'index.html' && window.__spreadDots) { window.__spreadDots(450); wait = Math.max(wait, 470); }
+    const go = () => { location.href = url.href; };
+    if (reduce) return go();
+    const els = textToDissolve();
+    if (here === 'about.html' && to === 'index.html' && window.__morphToContact) {
+      els.forEach((el, i) => inkOut(el, i * 15, 170));          // the reference blobs the text away in ~0.12 s
+      setTimeout(() => window.__morphToContact().then(ok => {
+        if (ok) { try { sessionStorage.setItem('pt-arrive', 'from-about'); } catch (e) {} go(); }
+        else setTimeout(go, 120);
+      }), 60);
+      return;
     }
-    setTimeout(() => { location.href = url.href; }, wait);
+    els.forEach((el, i) => inkOut(el, i * 40, 380));
+    setTimeout(go, els.length ? 380 + Math.min(els.length, 6) * 40 : 0);
   });
   // coming back with the browser's Back button: put everything as it was
   addEventListener('pageshow', e => {
     if (!e.persisted) return;
     leaving = false;
     touched.splice(0).forEach(el => { el.style.filter = ''; el.style.opacity = ''; });
-    if (window.__restoreDots) window.__restoreDots();
+    if (window.__restoreMorph) window.__restoreMorph();
   });
 })();

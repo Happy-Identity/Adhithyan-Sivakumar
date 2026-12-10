@@ -1296,7 +1296,7 @@ document.addEventListener('pointerleave', () => { last = null; });
    the text blobs away in ~0.12 s, then the whole portrait shrinks and slides into the exact spot of the
    Contacts eyes strip (~0.5 s): the frame closes in to the face and then to the eyes band, the colour half
    smears sideways into streaks and fades, the dotted face stays. Then the page changes underneath. ---------- */
-const EYES_CROP = { x: 368, y: 368, w: 690, h: 180 };   // where adhi-eyes.jpg sits inside adhi.jpg (measured)
+const EYES_CROP = { x: 153, y: 303, w: 1120, h: 290 };   // where adhi-eyes.jpg sits inside adhi.jpg (measured)
 let contactBox = null;
 function measureContact() {   // lay the Contacts page out invisibly at this window size and read where its portrait is
   const f = document.createElement('iframe');
@@ -1345,34 +1345,37 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   const faceW = box.W * 0.62, faceH = box.H * 2.4, fcx = box.L + box.W / 2, fcy = box.T + box.H * 0.62;
   const blur = smearF.querySelector('feGaussianBlur'), off = smearF.querySelector('feOffset');
   const phone = vw < 810;
-  if (!phone) colorEl.style.filter = 'url(#ptsmear)';
+  const split0 = splitX();
+  if (!phone) { colorEl.style.filter = 'url(#ptsmear)'; colorEl.style.zIndex = '2'; colorEl.style.clipPath = 'none'; const me = split0 - 0.42 * faceW / S1; colorEl.style.webkitMaskImage = colorEl.style.maskImage = 'linear-gradient(to right, #000 0, #000 ' + (me - 40) + 'px, transparent ' + me + 'px)'; }
   cv.style.transition = 'opacity .35s ease'; cv.style.opacity = '1';   // phone keeps its dots faint behind the text; the strip needs them full
   tilt.style.transformOrigin = '0 0';
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = (rev ? (phone ? 900 : 780) : (phone ? 820 : 560)) * (window.__ptSlow || 1), t0 = performance.now(), split0 = splitX();
+  const dur = (rev ? (phone ? 900 : 820) : (phone ? 820 : 760)) * (window.__ptSlow || 1), t0 = performance.now();
   const step = now => {
     const tt = window.__ptP != null ? window.__ptP : Math.min(1, (now - t0) / dur), p = rev ? 1 - tt : tt, e = ease(p);   // __ptP: test hook to hold a frame; rev plays it backwards
     // the dots sweep across the colour half in the first part, so the whole face ends up dotted like the strip
-    const sp = split0 * (1 - Math.min(1, p / 0.45));
+    const sp = split0 * (1 - (phone ? Math.min(1, p / 0.45) : ease(Math.min(1, p / 0.22))));
     if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); glDraw(now); if (!raf) render(); }
-    if (phone) return phoneStep(now, p);
-    const S = lerp(S0, S1, e), Tx = lerp(T0x, T1x, e), Ty = lerp(T0y, T1y, e);
+    if (phone) return phoneStep(now, p, tt);
+    const g = ease(Math.min(1, p / 0.38));                    // shrink and slide into place early, like the reference
+    const S = lerp(S0, S1, g), Tx = lerp(T0x, T1x, g), Ty = lerp(T0y, T1y, g);
     tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
-    // clip: first to a face box (by 60% of the way), then to the strip
-    const a = ease(Math.min(1, p / 0.6)), b = ease(Math.max(0, (p - 0.45) / 0.55));
-    const l1 = lerp(0, fcx - faceW / 2, a), r1 = lerp(vw, fcx + faceW / 2, a), t1 = lerp(0, fcy - faceH / 2, a), b1 = lerp(vh, fcy + faceH / 2, a);
+    // clip: to a face box with the shrink, hold, then narrow to the strip
+    const a = g, b = ease(Math.max(0, (p - 0.6) / 0.3));
+    // room on the left of the face box for the colour smear
+    const l1 = lerp(0, fcx - faceW * (phone ? .5 : .95), a), r1 = lerp(vw, fcx + faceW / 2, a), t1 = lerp(0, fcy - faceH / 2, a), b1 = lerp(vh, fcy + faceH / 2, a);
     const L = lerp(l1, box.L, b), R = lerp(r1, box.L + box.W, b), T = lerp(t1, box.T, b), Bo = lerp(b1, box.T + box.H, b);
     stage.style.clipPath = `inset(${T}px ${vw - R}px ${vh - Bo}px ${L}px)`;
     // colour half: streaks sideways and fades
-    blur.setAttribute('stdDeviation', (60 * Math.min(1, p * 1.8)).toFixed(1) + ' 0');
-    off.setAttribute('dx', (-40 * Math.min(1, p * 1.6)).toFixed(1));
-    colorEl.style.opacity = Math.max(0, 1 - p / 0.7).toFixed(3);
+    blur.setAttribute('stdDeviation', (62 * Math.min(1, p / 0.3)).toFixed(1) + ' 0');   // colour smears left and hangs there, then fades
+    off.setAttribute('dx', (-(faceW * 0.55) / S1 * ease(Math.min(1, p / 0.3))).toFixed(1));   // pulled out to the left of the dotted face
+    colorEl.style.opacity = (1 - ease(Math.min(1, Math.max(0, (p - 0.5) / 0.35)))).toFixed(3);
     if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
   };
   /* phone, from the reference's phone recording (20 fps): the picture's bottom edge rises up the screen,
      then the picture shrinks toward the top strip while the colour turns into dots from the bottom up */
-  const phoneStep = (now, p) => {
+  const phoneStep = (now, p, tt) => {
     const a = ease(Math.min(1, p / 0.5));                    // bottom edge rises
     const g = ease(Math.max(0, (p - 0.3) / 0.7));            // shrink + slide into the strip
     const S = lerp(S0, S1, g), Tx = lerp(T0x, T1x, g), Ty = lerp(T0y, T1y, g);
@@ -1402,7 +1405,7 @@ window.__restoreMorph = () => {
   window.__ptFreeze = false;
   const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
   stage.style.clipPath = ''; tilt.style.removeProperty('transform'); tilt.style.transformOrigin = '';
-  colorEl.style.filter = ''; colorEl.style.opacity = ''; colorEl.style.removeProperty('--hb'); cv.style.opacity = ''; cv.style.transition = '';
+  colorEl.style.filter = ''; colorEl.style.opacity = ''; colorEl.style.removeProperty('--hb'); colorEl.style.zIndex = ''; colorEl.style.clipPath = ''; colorEl.style.webkitMaskImage = ''; colorEl.style.maskImage = ''; cv.style.opacity = ''; cv.style.transition = '';
   if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(splitX())); glDraw(performance.now()); if (!raf) render(); }
 };
 img.onload = build; img.src = PHOTO;

@@ -801,11 +801,11 @@ body:not(.about) { padding-top: 0; }
   .words .w3 { flex-basis: 100%; text-align: right; }
 }
 </style>
-<link rel="stylesheet" href="transitions.css?v=mxht4ep0">
-<script src="transitions.js?v=mxht4ep0"></script>
-<script src="vendor/gsap.min.js?v=mxht4ep0"></script>
-<script src="vendor/three.min.js?v=mxht4ep0"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxht4ep0">
+<link rel="stylesheet" href="transitions.css?v=mxhtt0ou">
+<script src="transitions.js?v=mxhtt0ou"></script>
+<script src="vendor/gsap.min.js?v=mxhtt0ou"></script>
+<script src="vendor/three.min.js?v=mxhtt0ou"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhtt0ou">
 </head>
 <body class="home intro">
 <header class="topbar">
@@ -954,13 +954,24 @@ void main(){
   vec3 bw = vec3(clamp(.14 + l * .72 + g * .04, 0., 1.));            // soft and lightly grey, like the reference
   vec3 base = vec3(.118, .106, .098);                                    // the dark loading screen
   vec3 col = mix(base, bw, uGray);
-  // colour arrives like the lights coming on: soft dark patches clear away and the room brightens (reference 4.7-5.4 s)
-  vec2 q = uv * vec2(3.2, 2.2); vec2 i0 = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
-  float n = mix(mix(h(i0), h(i0 + vec2(1, 0)), f.x), mix(h(i0 + vec2(0, 1)), h(i0 + vec2(1, 1)), f.x), f.y);
-  float lit = smoothstep(n - .3, n + .3, uColor * 1.6 - .3);
-  vec3 cc = c * mix(.5, 1., lit) * mix(.7, 1., uColor);                // dim colour first, never a dip to black
-  cc = mix(cc, vec3(dot(cc, vec3(.299, .587, .114))), (1. - uColor) * .5);   // a little grey at first, full colour at the end
-  col = mix(col, cc, smoothstep(0., .25, uColor));
+  // colour arrives like a camera focusing (reference 5.5-6.6 s): dim, cool and out of focus, then warm and sharp,
+  // the bright parts blooming softly on the way
+  float cb = pow(1. - uColor, 1.4);
+  vec3 sb = vec3(0.); vec3 bl = vec3(0.);
+  for (int i = 0; i < 12; i++) {
+    float a = float(i) * .5236, r1 = .014 * cb, r2 = .03;
+    sb += texture(uImg, t + vec2(cos(a), sin(a) * 1.7) * r1).rgb;
+    bl += texture(uImg, t + vec2(cos(a + .26), sin(a + .26) * 1.7) * r2).rgb;
+  }
+  sb /= 12.; bl /= 12.;
+  vec3 sharp = mix(sb, c, smoothstep(.55, 1., uColor));
+  float lum = dot(sharp, vec3(.299, .587, .114));
+  vec3 cool = vec3(lum) * vec3(.78, .86, .98);                            // bluish grey at first
+  vec3 cc = mix(cool, sharp, smoothstep(.2, .85, uColor));
+  cc *= mix(.42, 1., smoothstep(0., .75, uColor));                       // dim, then full exposure
+  float bloom = sin(3.1416 * clamp(uColor * 1.15, 0., 1.)) * .55;
+  cc += pow(max(dot(bl, vec3(.299, .587, .114)) - .35, 0.), 1.5) * vec3(1., .86, .64) * bloom;   // the window light blooms
+  col = mix(col, cc, smoothstep(0., .18, uColor));
   if (uMaskOn > .5) {   // the ink brush (phone video): a dark navy stroke, fresh parts full of light-blue specks, torn edges
     vec2 css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * (uRes.x > 0. ? 1. : 1.);
     vec2 mu = gl_FragCoord.xy / uRes; mu.y = 1. - mu.y;
@@ -1098,15 +1109,19 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
       .to(U.uT, { value: 1.45, duration: 2.4, ease: 'none' }, .3)                          // the dust gathers into the picture
       .to(U.uGray, { value: 1, duration: .7, ease: 'power1.in' }, 1.85)                     // dense grainy black and white
       .to(U.uDust, { value: 0, duration: .55 }, 2.0)
-      .add(nameWords.map((w, i) => ink(w, -1, i * .05, .34)), 2.5)                         // the name melts back into blobs…
-      .to(U.uColor, { value: 1, duration: .8, ease: 'power1.inOut' }, 2.6)                  // the lights come on
+      .to(nameWords[0], { color: '#ece37e', textShadow: '0 0 10px rgba(240,226,120,.5)', duration: .2 }, 2.5)
+      .add(nameWords.map((w, i) => ink(w, -1, i * .05, i ? .3 : .22)), 2.5)                // the name melts: its first word turns yellow…
+      .to(U.uColor, { value: 1, duration: 1.15, ease: 'power1.inOut' }, 2.48)               // the picture warms and comes into focus
       .add(() => document.body.classList.remove('intro'), 2.95)                             // the menu appears
-      .add(words.map((w, i) => ink(w, 1, i * .12, .46)), 2.62)                              // …as Web, &, motion, Designer grow out
+      .add(ink(words[0], 1, 0, .3), 2.62)                                                   // …and Web grows out of that same blob
+      .add(ink(words[2], 1, 0, .58), 2.7)                                                   // motion and Designer stay long blobs a while
+      .add(ink(words[3], 1, 0, .78), 2.7)
+      .add(ink(words[1], 1, 0, .26), 3.0)                                                   // the & pops in late
       .add(() => { if (dust) { scene.remove(dust); dust.geometry.dispose(); dust = null; } }, 3.8);
   }
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxht4ep0"></script>
-<script src="smooth.js?v=mxht4ep0"></script>
+<script src="vendor/lenis.min.js?v=mxhtt0ou"></script>
+<script src="smooth.js?v=mxhtt0ou"></script>
 </body>
 </html>

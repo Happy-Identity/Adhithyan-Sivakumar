@@ -901,11 +901,11 @@ body.about { background: var(--paper); }
 }
 </style>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="transitions.css?v=mxhl5ndb">
-<script src="transitions.js?v=mxhl5ndb"></script>
-<script src="vendor/gsap.min.js?v=mxhl5ndb"></script>
-<script src="vendor/three.min.js?v=mxhl5ndb"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhl5ndb">
+<link rel="stylesheet" href="transitions.css?v=mxhl9vvm">
+<script src="transitions.js?v=mxhl9vvm"></script>
+<script src="vendor/gsap.min.js?v=mxhl9vvm"></script>
+<script src="vendor/three.min.js?v=mxhl9vvm"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhl9vvm">
 </head>
 <body class="about">
 <div class="stage" aria-hidden="true">
@@ -1385,7 +1385,8 @@ const smearF = (() => {
   document.body.appendChild(sv);
   return sv.querySelector('filter');
 })();
-window.__ptSmooth = (on, d) => { if (!three) return; if (window.gsap) gsap.to(U.uSmooth, { value: on ? 1 : 0, duration: d || 0.18, ease: 'power1.out' }); else U.uSmooth.value = on ? 1 : 0; };
+window.__ptSmooth = (on, d) => { return;   // the dots stay as they are (no flat grey swap)
+  if (!three) return; if (window.gsap) gsap.to(U.uSmooth, { value: on ? 1 : 0, duration: d || 0.18, ease: 'power1.out' }); else U.uSmooth.value = on ? 1 : 0; };
 window.__morphToContact = (opt = {}) => new Promise(done => {
   const map = window.__aboutMap, box = opt.box || contactBox, rev = !!opt.reverse;
   if (!map || !box || Math.abs(box.vw - innerWidth) > 2 || Math.abs(box.vh - innerHeight) > 2 || scrollY > innerHeight * 0.5) return done(false);
@@ -1449,7 +1450,7 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
     const sp = Bm > 0 ? lerp(split0 - 0.25 * Fc.ed * map.sc * A, -12, Bm) : split0 - 0.25 * Fc.ed * map.sc * A;
     U.uSplit.value = sp;
     U.uStreak.value = Bm * (1 - ease(seg(0.3, 0.44)));
-    U.uSmooth.value = (1 - ease(seg(0.62, 0.95))) * (rev ? ease(seg(0.02, 0.16)) : 1);   // grey photo during the move, dots at both ends
+    U.uSmooth.value = 0;                                      // the face keeps its live dots through the whole move
     clipTo(L, T, R, Bo, Tx, Ty, S);
     if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
   };
@@ -1683,7 +1684,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxhl5ndb"></script>
-<script src="smooth.js?v=mxhl5ndb"></script>
+<script src="vendor/lenis.min.js?v=mxhl9vvm"></script>
+<script src="smooth.js?v=mxhl9vvm"></script>
 </body>
 </html>

@@ -873,9 +873,12 @@ body:not(.about) { padding-top: 0; }
 <script>
 /* ========== HOME SETTINGS: change the picture and the words here ==========
    image: a wide photo (landscape), in this folder. A dark, warm photo makes the yellow words glow best.
+   person: a black-and-white cut-out of the person in that photo (white = person), same shape as the photo.
+     The hover shows grey static where it passes over the person. Leave it '' if you have none.
    words: the big glowing line, four parts: left word, small joining word, middle word, right word. */
 window.HOME = {
   image: 'home-hero.jpg',
+  person: 'home-hero-mask.png',
   name: 'Adhithyan Sivakumar',
   words: ['Web', '&', 'motion', 'Designer'],
   foot: 'Scroll to watch portfolio',
@@ -936,12 +939,12 @@ window.HOME = {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const cam = new THREE.Camera(), scene = new THREE.Scene();
   const U = { uImg: { value: null }, uCover: { value: [1, 1, 0, 0] }, uGray: { value: playIntro ? 0 : 1 }, uColor: { value: playIntro ? 0 : 1 },
-              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 } };
+              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 } };
   const vert = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
   // the photo: dark → grainy black and white → colour bleeding in with a sideways smear
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false, vertexShader: vert,
     fragmentShader: `precision highp float;
-uniform sampler2D uImg, uMask; uniform vec4 uCover; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock; uniform vec2 uRes; out vec4 o;
+uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson; uniform vec2 uRes; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
@@ -972,22 +975,21 @@ void main(){
   float bloom = sin(3.1416 * clamp(uColor * 1.15, 0., 1.)) * .55;
   cc += pow(max(dot(bl, vec3(.299, .587, .114)) - .35, 0.), 1.5) * vec3(1., .86, .64) * bloom;   // the window light blooms
   col = mix(col, cc, smoothstep(0., .18, uColor));
-  if (uMaskOn > .5) {   // the hover (reference 22-51 video): the cursor paints a charcoal ribbon with torn edges;
-    vec2 mu = gl_FragCoord.xy / uRes; mu.y = 1. - mu.y;   // its fresh end is grey static, it hardens to flat charcoal,
-    vec4 mk = texture(uMask, mu);                         // then breaks up into scraps from the tail
-    float f = mk.r, fr = mk.g;
+  if (uMaskOn > .5) {   // the hover (reference 23-13 video): a wide charcoal stroke with cloudy edges; where it passes
+    vec2 mu = gl_FragCoord.xy / uRes; mu.y = 1. - mu.y;   // over the person it shows grainy grey static (the dust picture);
+    float f = texture(uMask, mu).r;                       // it holds, then tears apart into horizontal scraps
     vec2 cp = gl_FragCoord.xy / (uCell * 2.5);
     vec2 ci = floor(cp), cf = fract(cp); cf = cf * cf * (3. - 2. * cf);
     float wob = mix(mix(h(ci), h(ci + vec2(1, 0)), cf.x), mix(h(ci + vec2(0, 1)), h(ci + vec2(1)), cf.x), cf.y) - .5;
-    vec2 cp2 = gl_FragCoord.xy / (uCell * 9.);
+    vec2 cp2 = gl_FragCoord.xy / (uCell * vec2(16., 2.2));
     vec2 cj = floor(cp2), cg = fract(cp2); cg = cg * cg * (3. - 2. * cg);
-    float big = mix(mix(h(cj), h(cj + vec2(1, 0)), cg.x), mix(h(cj + vec2(0, 1)), h(cj + vec2(1)), cg.x), cg.y) - .5;
-    float a = step(.24, f + wob * .12 + big * .4 * (1. - f));
-    float st = h(floor(gl_FragCoord.xy / (1.6 * uCell / 4.)) + floor(uClock * 20.));
-    vec3 charcoal = vec3(.15, .16, .17);
-    vec3 stat = mix(vec3(.27, .29, .32), vec3(.6, .64, .69), step(.52, st));   // grey static, the whole width of the fresh part
-    float fresh = step(.5, fr + wob * .35);
-    col = mix(col, mix(charcoal, stat, fresh), a * .97);
+    float tear = mix(mix(h(cj), h(cj + vec2(1, 0)), cg.x), mix(h(cj + vec2(0, 1)), h(cj + vec2(1)), cg.x), cg.y) - .5;
+    float a = step(.24, f + wob * .12 + tear * .5 * (1. - f));
+    float person = uHasPerson > .5 ? smoothstep(.35, .65, texture(uPerson, t).r + wob * .15) : 0.;
+    float sp = step(.66 - l * .5, h(floor(gl_FragCoord.xy / max(1., uCell / 4.))));
+    vec3 stat = mix(vec3(.24, .245, .255), vec3(.57, .59, .61), sp);
+    vec3 charcoal = vec3(.15, .155, .165);
+    col = mix(col, mix(charcoal, stat, person), a * .97);
   }
   o = vec4(col, 1.);
 }` }));
@@ -1040,6 +1042,11 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
   img.onload = () => {
     const t = new THREE.Texture(img); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
     U.uImg.value = t; size();
+    if (H0.person) {   // the person cut-out, for the hover's static
+      const pm = new Image();
+      pm.onload = () => { const pt = new THREE.Texture(pm); pt.colorSpace = THREE.NoColorSpace; pt.flipY = false; pt.minFilter = pt.magFilter = THREE.LinearFilter; pt.generateMipmaps = false; pt.needsUpdate = true; U.uPerson.value = pt; U.uHasPerson.value = 1; };
+      pm.src = H0.person;
+    }
     if (!playIntro) { finish(); return; }
     const c = document.createElement('canvas'), w = 320, h = Math.round(320 * img.naturalHeight / img.naturalWidth);
     c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
@@ -1070,7 +1077,7 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
     U.uMask.value = mask; U.uCell.value = CELL * (renderer.getPixelRatio() || 1);
   }
   function splat(x, y) {
-    const R = Math.max(30, innerWidth * .028), cx = x / CELL, cy = y / CELL, rc = R / CELL;
+    const R = Math.max(34, innerWidth * .031), cx = x / CELL, cy = y / CELL, rc = R / CELL;
     for (let gy = Math.max(0, cy - rc | 0); gy <= Math.min(MH - 1, cy + rc | 0); gy++)
       for (let gx = Math.max(0, cx - rc | 0); gx <= Math.min(MW - 1, cx + rc | 0); gx++) {
         const dx = (gx + .5 - cx) * CELL, dy = (gy + .5 - cy) * CELL, d = Math.sqrt(dx * dx + dy * dy) / R, i = gy * MW + gx;
@@ -1094,7 +1101,7 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
         if (d > .6) { const n = Math.min(60, Math.ceil(d / 5)); for (let i = 1; i <= n; i++) splat(tip.x + (nx - tip.x) * i / n, tip.y + (ny - tip.y) * i / n); }
         tip.x = nx; tip.y = ny;
       }
-      let any = !!aim; const md = mask.image.data, fall = dt * .42, ff = dt * .9;
+      let any = !!aim; const md = mask.image.data, fall = dt * .32, ff = dt * .9;
       for (let i = 0, j = 0; i < field.length; i++, j += 4) {
         let f = field[i], g = fresh[i];
         if (f > 0) { f -= fall; if (f < 0) f = 0; field[i] = f; any = true; }

@@ -783,7 +783,7 @@ body:not(.about) { padding-top: 0; }
   text-shadow: 0 0 10px rgba(255, 218, 92, .55), 0 0 34px rgba(255, 186, 60, .35), 0 0 70px rgba(255, 160, 40, .2); }
 .words span { opacity: 0; }
 .words .amp { font-size: .5em; margin: 0 .55em 0 .5em; color: #e9d07a; }
-.words .w3 { margin-left: auto; margin-right: 1.5vw; }
+.words .w3 { margin-left: auto; margin-right: 1.8vw; }   /* sits right of his face in this photo; with another photo, move it with margin-right */
 .foot { position: fixed; z-index: 4; left: 0; right: 0; bottom: 4.2vh; text-align: center; font-size: 12px; font-weight: 500; color: rgba(246, 235, 211, .55); letter-spacing: -0.01em; opacity: 0; transition: opacity .8s ease; }
 .home:not(.intro) .foot { opacity: 1; }
 @media (max-width: 809.98px) {
@@ -805,7 +805,7 @@ body:not(.about) { padding-top: 0; }
 </header>
 <canvas id="stage" aria-hidden="true"></canvas>
 <p class="name" aria-hidden="true">Adhithyan Sivakumar</p>
-<h1 class="words" aria-label="2D and motion animator"><span class="w1">2D</span><span class="amp">&amp;</span><span class="w2">motion</span><span class="w3">Animator</span></h1>
+<h1 class="words" aria-label="2D and motion animator"><span class="w1">Web</span><span class="amp">&amp;</span><span class="w2">motion</span><span class="w3">Designer</span></h1>
 <p class="foot">2D &amp; motion animator — explainers, brand films, reels</p>
 <div class="vignette" aria-hidden="true"></div>
 <script>
@@ -862,6 +862,17 @@ body:not(.about) { padding-top: 0; }
 })();
 </script>
 <script>
+/* ========== HOME SETTINGS: change the picture and the words here ==========
+   image: a wide photo (landscape), in this folder. A dark, warm photo makes the yellow words glow best.
+   words: the big glowing line, four parts: left word, small joining word, middle word, right word. */
+window.HOME = {
+  image: 'home-hero.jpg',
+  name: 'Adhithyan Sivakumar',
+  words: ['Web', '&', 'motion', 'Designer'],
+  foot: '2D & motion animator — explainers, brand films, reels',
+};
+</script>
+<script>
 /* ---------- Home intro, frame by frame from the reference recording:
    a dark screen → the name inks in → dust gathers into the photo (brightest parts first) → the name blobs away and
    colour bleeds in → the words ink in, glowing. Three.js draws the dust and the photo; GSAP runs the timeline.
@@ -869,7 +880,12 @@ body:not(.about) { padding-top: 0; }
 (function () {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cv = document.getElementById('stage');
+  const H0 = window.HOME || {};
   const nameEl = document.querySelector('.name'), words = [...document.querySelectorAll('.words span')];
+  if (H0.name) nameEl.textContent = H0.name;
+  if (H0.words) H0.words.forEach((w, i) => { if (words[i]) words[i].textContent = w; });
+  if (H0.words) document.querySelector('.words').setAttribute('aria-label', H0.words.join(' '));
+  if (H0.foot != null) document.querySelector('.foot').textContent = H0.foot;
   const qs = new URLSearchParams(location.search);
   let seen = false; try { seen = !!sessionStorage.getItem('home-intro'); } catch (e) {}
   const playIntro = !reduce && !seen && !qs.has('hidden');
@@ -895,7 +911,7 @@ body:not(.about) { padding-top: 0; }
   }
 
   // ---------- Three.js: the photo plane and the dust ----------
-  const img = new Image(); img.src = 'home-hero.jpg';
+  const img = new Image(); img.src = H0.image || 'home-hero.jpg';
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const cam = new THREE.Camera(), scene = new THREE.Scene();
@@ -910,15 +926,19 @@ float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); 
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
   vec2 t = uv * uCover.xy + uCover.zw;                                   // cover the screen
-  float row = floor(gl_FragCoord.y / 3.);
-  float sm = uSmear * (h(vec2(row, 7.)) - .5) * .09;                    // colour arrives smeared sideways, row by row
-  vec3 c = texture(uImg, t + vec2(sm, 0.)).rgb;
+  vec3 c = texture(uImg, t).rgb;
   float l = dot(texture(uImg, t).rgb, vec3(.299, .587, .114));
   float g = h(gl_FragCoord.xy + floor(uT * 24.)) - .5;                 // film grain on the black-and-white stage
   vec3 bw = vec3(clamp(l * 1.15 + g * .16, 0., 1.));
   vec3 base = vec3(.118, .106, .098);                                    // the dark loading screen
   vec3 col = mix(base, bw, uGray);
-  col = mix(col, c, uColor);
+  // colour arrives like the lights coming on: soft dark patches clear away and the room brightens (reference 4.7-5.4 s)
+  vec2 q = uv * vec2(3.2, 2.2); vec2 i0 = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
+  float n = mix(mix(h(i0), h(i0 + vec2(1, 0)), f.x), mix(h(i0 + vec2(0, 1)), h(i0 + vec2(1, 1)), f.x), f.y);
+  float lit = smoothstep(n - .3, n + .3, uColor * 1.6 - .3);
+  vec3 cc = c * mix(.22, 1., lit) * mix(.55, 1., uColor);
+  cc = mix(cc, vec3(dot(cc, vec3(.299, .587, .114))), (1. - uColor) * .5);   // a little grey at first, full colour at the end
+  col = mix(col, cc, smoothstep(0., .25, uColor));
   o = vec4(col, 1.);
 }` }));
   scene.add(photo);
@@ -985,19 +1005,17 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
   }
   function intro() {
     try { sessionStorage.setItem('home-intro', '1'); } catch (e) {}
-    const tl = gsap.timeline({ delay: .35 });
-    tl.add(ink(nameEl, 1, 0, .6), 0)                                                       // the name inks in
-      .to(U.uDust, { value: 1, duration: .4 }, .2)
-      .to(U.uT, { value: 1.45, duration: 2.8, ease: 'none' }, .2)                          // the dust gathers into the photo
-      .to(U.uGray, { value: 1, duration: .8, ease: 'power1.in' }, 2.35)                     // the black-and-white picture shows through
-      .to(U.uDust, { value: 0, duration: .5 }, 2.75)
-      .add(ink(nameEl, -1, 0, .35), 2.75)                                                   // the name blobs away
-      .set(U.uSmear, { value: 1 }, 2.85)
-      .to(U.uColor, { value: 1, duration: .75, ease: 'power2.out' }, 2.85)                  // colour bleeds in…
-      .to(U.uSmear, { value: 0, duration: .9, ease: 'power2.out' }, 2.85)                   // …smeared sideways, settling
-      .add(() => document.body.classList.remove('intro'), 3.1)
-      .add(words.map((w, i) => ink(w, 1, i * .09, .7)), 3.05)                               // the words ink in, glowing
-      .add(() => { if (dust) { scene.remove(dust); dust.geometry.dispose(); dust = null; } }, 4.2);
+    const tl = gsap.timeline({ delay: .5 });
+    tl.add(ink(nameEl, 1, 0, .55), 0)                                                      // the name inks in
+      .to(U.uDust, { value: 1, duration: .5 }, .3)
+      .to(U.uT, { value: 1.45, duration: 2.4, ease: 'none' }, .3)                          // the dust gathers into the picture
+      .to(U.uGray, { value: 1, duration: .7, ease: 'power1.in' }, 1.85)                     // dense grainy black and white
+      .to(U.uDust, { value: 0, duration: .5 }, 2.35)
+      .add(ink(nameEl, -1, 0, .3), 2.5)                                                     // the name blobs away
+      .to(U.uColor, { value: 1, duration: .8, ease: 'power1.inOut' }, 2.6)                  // the lights come on
+      .add(() => document.body.classList.remove('intro'), 2.95)                             // the menu appears
+      .add(words.map((w, i) => ink(w, 1, i * .12, .5)), 2.8)                                // Web, &, motion, Designer
+      .add(() => { if (dust) { scene.remove(dust); dust.geometry.dispose(); dust = null; } }, 3.8);
   }
 })();
 </script>

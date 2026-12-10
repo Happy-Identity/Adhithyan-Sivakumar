@@ -32,6 +32,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .bg { position: fixed; inset: -4%; background: url(portfolio-bg.jpg) center / cover no-repeat; filter: blur(16px) brightness(0.74) saturate(1.35) sepia(0.5); transform: scale(1.06); z-index: 0; }
 .bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 40%, rgba(10,6,3,.45) 100%); }
 #wall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; display: block; opacity: 0; transition: opacity .6s ease; touch-action: pan-y; }
+body.is-grid #wall { touch-action: none; }   /* the grid takes the whole swipe (the phone must not cancel it) */
 #wall.is-ready { opacity: 1; animation: wall-in .95s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes wall-in { from { transform: scale(1.3); filter: blur(14px); opacity: 0; } }   /* the wall lands from close up, like the reference */
 @media (prefers-reduced-motion: reduce) { #wall.is-ready { animation: none; } }
@@ -48,6 +49,7 @@ body.is-open .topbar nav a[aria-current="page"], body.is-open .topbar nav a:hove
 .filters { position: fixed; z-index: 5; left: 50%; top: 21vh; transform: translateX(-50%); display: flex; align-items: center; gap: 40px; white-space: nowrap; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; transition: opacity .5s ease, top .8s cubic-bezier(.22, 1, .36, 1); }
 body.is-grid .filters { top: 12.2vh; }   /* the tabs rise in the grid view, as on the reference */
 .tabs { display: flex; gap: 22px; white-space: nowrap; }
+.tabs .ls { display: none; }
 .tabs button { color: rgba(246, 235, 211, .55); transition: color .2s ease; }
 .tabs button[aria-pressed="true"], .tabs button:hover { color: var(--light); }
 .views { display: flex; gap: 14px; }
@@ -149,13 +151,10 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 @media (max-width: 809.98px) {
   :root { --cw: 68vw; --ch: calc(var(--cw) / 1.6); }
   .topbar { padding: 14px 16px 0; font-size: 10.5px; white-space: nowrap; }
-  /* one line of filters that scrolls sideways; the right edge fades to show there is more */
-  .filters { top: calc(50% - var(--ch) / 2 - 52px); gap: 16px; font-size: 12.5px; white-space: nowrap; }
-  .tabs { gap: 14px; white-space: nowrap; overflow-x: auto; max-width: 66vw; scrollbar-width: none; padding-right: 26px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent); }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs.at-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 34px); mask-image: linear-gradient(to right, transparent, #000 34px); }
-  .tabs.mid { -webkit-mask-image: linear-gradient(to right, transparent, #000 34px, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(to right, transparent, #000 34px, #000 calc(100% - 34px), transparent); }
+  /* every filter on screen: the names wrap onto centred lines, the view icons sit under them */
+  .filters { top: calc(50% - var(--ch) / 2 - 18px); transform: translate(-50%, -100%); flex-direction: column; gap: 12px; width: 94vw; font-size: 13px; }
+  body.is-grid .filters { top: calc(12.2vh + 74px); }
+  .tabs { flex-wrap: wrap; justify-content: center; column-gap: 15px; row-gap: 8px; white-space: nowrap; }
   .views { gap: 10px; }
   .views button, .views svg { width: 19px; height: 13px; }
   .frame { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 12px); }
@@ -201,14 +200,14 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 
 <div class="filters">
   <div class="tabs" role="group" aria-label="Filter projects">
-    <button type="button" data-f="all" aria-pressed="true">All</button>
-    <button type="button" data-f="2d" aria-pressed="false">2D animation</button>
-    <button type="button" data-f="ai" aria-pressed="false">AI</button>
-    <button type="button" data-f="brand" aria-pressed="false">Brand stories</button>
-    <button type="button" data-f="logos" aria-pressed="false">Logos &amp; titles</button>
-    <button type="button" data-f="motion" aria-pressed="false">Motion reels</button>
-    <button type="button" data-f="ooh" aria-pressed="false">OoH</button>
-    <button type="button" data-f="sports" aria-pressed="false">Sports</button>
+    <button type="button" data-f="all" aria-pressed="true"><span class="lf">All</span><span class="ls" aria-hidden="true">All</span></button>
+    <button type="button" data-f="2d" aria-pressed="false"><span class="lf">2D animation</span><span class="ls" aria-hidden="true">2D</span></button>
+    <button type="button" data-f="ai" aria-pressed="false"><span class="lf">AI</span><span class="ls" aria-hidden="true">AI</span></button>
+    <button type="button" data-f="brand" aria-pressed="false"><span class="lf">Brand stories</span><span class="ls" aria-hidden="true">Brand</span></button>
+    <button type="button" data-f="logos" aria-pressed="false"><span class="lf">Logos &amp; titles</span><span class="ls" aria-hidden="true">Logos</span></button>
+    <button type="button" data-f="motion" aria-pressed="false"><span class="lf">Motion reels</span><span class="ls" aria-hidden="true">Reels</span></button>
+    <button type="button" data-f="ooh" aria-pressed="false"><span class="lf">OoH</span><span class="ls" aria-hidden="true">OoH</span></button>
+    <button type="button" data-f="sports" aria-pressed="false"><span class="lf">Sports</span><span class="ls" aria-hidden="true">Sports</span></button>
   </div>
   <div class="views" role="group" aria-label="View">
     <button type="button" data-v="wall" aria-pressed="true" aria-label="Carousel view"><svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.6" color="#f6ebd3"><rect x="7" y="2" width="10" height="12" rx="1"/><rect x="1" y="5" width="4" height="6" rx=".8"/><rect x="19" y="5" width="4" height="6" rx=".8"/></svg></button>
@@ -604,18 +603,28 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { target = (Math.round(target / PITCH) - 1) * PITCH; kick(); }
   if (e.key === 'Enter') openProject(projAt(slotNow()), true);
 });
-let downX = 0, downY = 0, downT = 0, lastX = 0, lastY = 0, lastPX = -1, lastPY = -1;
-cv.addEventListener('pointerdown', e => { dragging = true; downX = lastX = e.clientX; downY = lastY = e.clientY; downT = performance.now(); cv.setPointerCapture(e.pointerId); kick(); });
+let downX = 0, downY = 0, downT = 0, lastX = 0, lastY = 0, lastPX = -1, lastPY = -1, vY = 0, lastMT = 0;
+cv.addEventListener('pointerdown', e => { dragging = true; downX = lastX = e.clientX; downY = lastY = e.clientY; downT = lastMT = performance.now(); vY = 0; if (inGrid()) gTarget = gScroll; cv.setPointerCapture(e.pointerId); kick(); });
 cv.addEventListener('pointermove', e => {
   lastPX = e.clientX; lastPY = e.clientY;
   if (dragging) {
-    if (inGrid()) gTarget = Math.max(0, Math.min(gMax(), gTarget - (e.clientY - lastY)));
+    if (inGrid()) {
+      const now = performance.now(), dt = Math.max(1, now - lastMT), dy = e.clientY - lastY;
+      vY = vY * 0.6 + (dy / dt) * 0.4; lastMT = now;                 // finger speed, for the glide after a flick
+      gTarget = Math.max(0, Math.min(gMax(), gTarget - dy));
+      if (e.pointerType !== 'mouse') gScroll = gTarget;               // touch: the grid stays right under the finger
+    }
     else target -= (e.clientX - lastX) * 1.15;
     lastX = e.clientX; lastY = e.clientY; lastWheel = performance.now(); kick();
   }
   hoverAt(e.clientX, e.clientY);
 });
+const release = () => {   // a flick keeps the grid gliding, like a phone list
+  if (inGrid() && dragging && performance.now() - lastMT < 80 && Math.abs(vY) > 0.15) gTarget = Math.max(0, Math.min(gMax(), gTarget - vY * 420));
+};
+cv.addEventListener('pointercancel', () => { release(); dragging = false; kick(); });
 cv.addEventListener('pointerup', e => {
+  release();
   dragging = false; lastWheel = performance.now() - 120; kick();
   if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && performance.now() - downT < 450) clickAt(e.clientX, e.clientY);
 });
@@ -687,15 +696,6 @@ function setCaption(pi) {
 }
 
 /* ---------- filters + views ---------- */
-(function tabsHint() {   // phone: the chosen filter scrolls into view, the fade goes at the end, and a small glide on arrival
-  const t = document.querySelector('.tabs');
-  const edge = () => { const end = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4, start = t.scrollLeft < 4; t.classList.toggle('at-end', end && !start); t.classList.toggle('mid', !end && !start); };
-  t.addEventListener('scroll', edge, { passive: true }); edge();
-  t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })));
-  if (innerWidth < 810 && t.scrollWidth > t.clientWidth) setTimeout(() => {
-    t.scrollTo({ left: 70, behavior: 'smooth' }); setTimeout(() => t.scrollTo({ left: 0, behavior: 'smooth' }), 700);
-  }, 1600);
-})();
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
   if (b.getAttribute('aria-pressed') === 'true') return;
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));

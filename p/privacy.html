@@ -774,6 +774,8 @@ body:not(.about) { padding-top: 48px; }
 </style>
 <link rel="stylesheet" href="transitions.css?v=1796901125">
 <script src="transitions.js?v=1796901125"></script>
+<script src="vendor/gsap.min.js"></script>
+<link rel="stylesheet" href="vendor/lenis.css">
 </head>
 <body>
 <header class="topbar">
@@ -841,35 +843,7 @@ body:not(.about) { padding-top: 48px; }
   addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
 })();
 </script>
-<script>
-/* ---------- TV scroll: fixed menu, content glides behind the glass with momentum ---------- */
-(function () {
-  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!fine || reduce) return;                      // phones and reduced motion keep native scrolling
-  const EASE = 0.085;
-  let target = scrollY, current = scrollY, raf = 0, animating = false;
-  const max = () => document.documentElement.scrollHeight - innerHeight;
-  function tick() {
-    current += (target - current) * EASE;
-    if (Math.abs(target - current) < 0.4) current = target;
-    animating = true; window.scrollTo(0, current); animating = false;
-    raf = current !== target ? requestAnimationFrame(tick) : 0;
-  }
-  addEventListener('wheel', e => {
-    if (e.ctrlKey || e.defaultPrevented) return;
-    // let inner scrollable areas (the message box) scroll on their own
-    const t = e.target.closest && e.target.closest('textarea, [data-native-scroll]');
-    if (t && t.scrollHeight > t.clientHeight) return;
-    e.preventDefault();
-    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
-    target = Math.max(0, Math.min(max(), target + e.deltaY * unit));
-    if (!raf) raf = requestAnimationFrame(tick);
-  }, { passive: false });
-  // keyboard, scrollbar and links still work: follow them
-  addEventListener('scroll', () => { if (!animating && !raf) { target = current = scrollY; } }, { passive: true });
-  addEventListener('resize', () => { target = Math.min(target, max()); });
-})();
-</script>
+<script src="vendor/lenis.min.js"></script>
+<script src="smooth.js"></script>
 </body>
 </html>

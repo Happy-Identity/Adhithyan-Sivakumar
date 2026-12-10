@@ -904,6 +904,8 @@ body.about { background: var(--paper); }
 <script>document.documentElement.classList.add('js')</script>
 <link rel="stylesheet" href="transitions.css?v=1796901125">
 <script src="transitions.js?v=1796901125"></script>
+<script src="vendor/gsap.min.js"></script>
+<link rel="stylesheet" href="vendor/lenis.css">
 </head>
 <body class="about">
 <div class="stage" aria-hidden="true">
@@ -1397,45 +1399,37 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   tilt.style.transformOrigin = '0 0';
   const ease = t => 1 - Math.pow(1 - t, 4);   // GSAP power4.out: a quick start and a long soft settle, as in the reference
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = (rev ? (phone ? 1100 : 800) : (phone ? 1000 : 560)) * (window.__ptSlow || 1), t0 = performance.now();
+  const dur = (phone ? 1100 : 1250) * (window.__ptSlow || 1), t0 = performance.now();
+  let viaG = false;
+  window.__lenis && window.__lenis.stop();
   const step = now => {
     const tt = window.__ptP != null ? window.__ptP : Math.min(1, (now - t0) / dur), p = rev ? 1 - tt : tt, e = ease(p);   // __ptP: test hook to hold a frame; rev plays it backwards
-    if (rev && !phone) return revStep(now, tt);
     // the dots sweep across the colour half in the first part, so the whole face ends up dotted like the strip
     if (phone) {
       const sp = split0 * (1 - Math.min(1, p / 0.45));
       if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); }
       return phoneStep(now, p, tt);
     }
-    /* reference, 60 fps: (A) 0-80 ms the picture is cut to a box and the dots spread over the face;
-       (B) a smaller box: the face all dots, the colour left behind as streaks on its left; (C) the streaks fade;
-       (D) everything shrinks fast into the Contacts strip */
+    /* About -> Contacts (Contacts -> About plays the same thing backwards):
+       1. the black-and-white side spreads over the whole picture (the colour goes),
+       2. the picture shrinks, around the eyes, to the size of the Contacts rectangle,
+       3. the rectangle moves to its place on Contacts. Each part eases in and out, so the hand-overs are seamless. */
     const seg = (x0, x1) => Math.min(1, Math.max(0, (p - x0) / (x1 - x0)));
-    const A = ease(seg(0, 0.16)), Bm = ease(seg(0.16, 0.24)), D = ease(seg(0.4, 0.82));
-    // (B) the face at ~90%, eyes a little up and right, as in the reference; (D) from there into the strip
-    const Fc = window.__face, eu = map.cx + Fc.ex * map.sc, ev = map.cy + Fc.ey * map.sc;   // eyes in layer coords
-    const Sm = S0 * 0.68, Tmx = T0x + S0 * eu + vw * 0.04 - Sm * eu, Tmy = T0y + S0 * ev - vh * 0.08 - Sm * ev;
-    const Sa = lerp(S0, Sm, Bm), Tax = lerp(T0x, Tmx, Bm), Tay = lerp(T0y, Tmy, Bm);
-    const S = lerp(Sa, S1, D), Tx = lerp(Tax, T1x, D), Ty = lerp(Tay, T1y, D);
+    const io = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;          // power2.inOut
+    const W1 = io(seg(0, 0.34)), U = io(seg(0.24, 0.66)), V = io(seg(0.6, 1));
+    const sp = lerp(split0, -12, W1);
+    colorEl.style.setProperty('--split', sp + 'px');
+    if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); }
+    // the eyes stay put while the picture shrinks, then travel to the strip
+    const Fc = window.__face, eu = map.cx + Fc.ex * map.sc, ev = map.cy + Fc.ey * map.sc;
+    const dX = (T0x + S0 * eu) - (T1x + S1 * eu), dY = (T0y + S0 * ev) - (T1y + S1 * ev);
+    const S = lerp(S0, S1, U), Tx = lerp(T0x, T1x + dX, U) - dX * V, Ty = lerp(T0y, T1y + dY, U) - dY * V;
     tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
-    // the face's box on screen at this transform, with room on its left for the streaks
-    const fb = pad => {
-      const sx = u => Tx + S * (map.cx + u * map.sc), sy = v => Ty + S * (map.cy + v * map.sc);
-      return { L: sx(Fc.ex - (1.5 + 1.5 * pad) * Fc.ed), R: sx(Fc.ex + 1.6 * Fc.ed), T: sy(Fc.ey - 1.45 * Fc.ed), B: sy(Fc.ey + 1.65 * Fc.ed) };
-    };
-    const pad = 1 - ease(seg(0.32, 0.44));
-    const f = fb(pad), big = { L: vw * 0.05, R: vw, T: vh * 0.08, B: vh * 0.92 };
-    const full = { L: lerp(0, big.L, A), R: vw, T: lerp(0, big.T, A), B: lerp(vh, big.B, A) };
-    const fin = { L: box.L, R: box.L + box.W, T: box.T, B: box.T + box.H };
-    const mid = Bm < 1 ? { L: lerp(full.L, f.L, Bm), R: lerp(full.R, f.R, Bm), T: lerp(full.T, f.T, Bm), B: lerp(full.B, f.B, Bm) } : f;
-    const c = { L: lerp(mid.L, fin.L, D), R: lerp(mid.R, fin.R, D), T: lerp(mid.T, fin.T, D), B: lerp(mid.B, fin.B, D) };
-    stage.style.clipPath = `inset(${c.T}px ${vw - c.R}px ${vh - c.B}px ${c.L}px)`;
-    // dots: part way over the face in (A), all of it from (B)
-    const sp2 = split0 - 0.25 * Fc.ed * map.sc * S0 * A;
-    if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(Bm > 0 ? lerp(sp2, -10, Bm) : sp2)); }
-    colorEl.style.opacity = (1 - Bm).toFixed(3);
-    smearEl.style.opacity = (Bm * (1 - ease(seg(0.3, 0.42)))).toFixed(3);
-    if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
+    const L = lerp(0, box.L + dX, U) - dX * V, R = lerp(vw, box.L + box.W + dX, U) - dX * V;
+    const T = lerp(0, box.T + dY, U) - dY * V, Bo = lerp(vh, box.T + box.H + dY, U) - dY * V;
+    stage.style.clipPath = `inset(${T}px ${vw - R}px ${vh - Bo}px ${L}px)`;
+    smearEl.style.opacity = '0';
+    if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
   };
   /* phone, from the reference's phone recording (20 fps): the picture's bottom edge rises up the screen,
      then the picture shrinks toward the top strip while the colour turns into dots from the bottom up */
@@ -1454,7 +1448,7 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
     colorEl.style.opacity = tt < 0.22 ? '0' : Math.min(1, w * 1.4).toFixed(3);
     colorEl.style.zIndex = '2';
     colorEl.style.clipPath = clip;
-    if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
+    if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
   };
   const phoneStep = (now, p, tt) => {
     const a = ease(Math.min(1, p / 0.5));                    // bottom edge rises
@@ -1468,9 +1462,13 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
     const w = ease(Math.min(1, Math.max(0, (p - 0.3) / 0.5)));
     const lineY = lerp(Bo + 60, T - 20, w);
     colorEl.style.setProperty('--hb', ((lineY - Ty) / S) + 'px');
-    if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
+    if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
   };
-  requestAnimationFrame(step);
+  if (window.gsap && window.__ptP == null) {        // one GSAP tween drives every frame of the move
+    viaG = true;
+    const o = { t: 0 };
+    gsap.to(o, { t: 1, duration: dur / 1000, ease: 'none', onUpdate: () => step(t0 + o.t * dur), onComplete: () => { step(t0 + dur); done(true); } });
+  } else requestAnimationFrame(step);
 });
 /* Contacts -> About (the reference plays the same move backwards): the eyes strip grows back to the full
    portrait, the colour slides in from the left as streaks and settles, then the heading inks in */
@@ -1488,6 +1486,7 @@ window.__restoreMorph = () => {
   const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
   stage.style.clipPath = ''; tilt.style.removeProperty('transform'); tilt.style.transformOrigin = '';
   smearEl.style.opacity = ''; smearEl.style.transform = ''; smearEl.style.clipPath = ''; smearClip.style.webkitMaskImage = ''; smearClip.style.maskImage = '';
+  colorEl.style.removeProperty('--split'); window.__lenis && window.__lenis.start();
   colorEl.style.filter = ''; colorEl.style.opacity = ''; colorEl.style.removeProperty('--hb'); colorEl.style.zIndex = ''; colorEl.style.clipPath = ''; colorEl.style.webkitMaskImage = ''; colorEl.style.maskImage = ''; cv.style.opacity = ''; cv.style.transition = '';
   if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(splitX())); glDraw(performance.now()); if (!raf) render(); }
 };
@@ -1679,35 +1678,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
 })();
 </script>
-<script>
-/* ---------- TV scroll: fixed menu, content glides behind the glass with momentum ---------- */
-(function () {
-  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!fine || reduce) return;                      // phones and reduced motion keep native scrolling
-  const EASE = 0.085;
-  let target = scrollY, current = scrollY, raf = 0, animating = false;
-  const max = () => document.documentElement.scrollHeight - innerHeight;
-  function tick() {
-    current += (target - current) * EASE;
-    if (Math.abs(target - current) < 0.4) current = target;
-    animating = true; window.scrollTo(0, current); animating = false;
-    raf = current !== target ? requestAnimationFrame(tick) : 0;
-  }
-  addEventListener('wheel', e => {
-    if (e.ctrlKey || e.defaultPrevented) return;
-    // let inner scrollable areas (the message box) scroll on their own
-    const t = e.target.closest && e.target.closest('textarea, [data-native-scroll]');
-    if (t && t.scrollHeight > t.clientHeight) return;
-    e.preventDefault();
-    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
-    target = Math.max(0, Math.min(max(), target + e.deltaY * unit));
-    if (!raf) raf = requestAnimationFrame(tick);
-  }, { passive: false });
-  // keyboard, scrollbar and links still work: follow them
-  addEventListener('scroll', () => { if (!animating && !raf) { target = current = scrollY; } }, { passive: true });
-  addEventListener('resize', () => { target = Math.min(target, max()); });
-})();
-</script>
+<script src="vendor/lenis.min.js"></script>
+<script src="smooth.js"></script>
 </body>
 </html>

@@ -236,7 +236,8 @@ function inkIn(el, delay = 0, dur = 800) {
 /* ---------- WebGL2: the curved wall and the bento grid (both measured from the reference recordings) ---------- */
 const cv = $('#wall');
 const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: true });
-const COLS = 4, ROWS = 2, CELL_W = 1024, CELL_H = 640, CAP_H = 120;   // cover cells are 1.6:1; caption cells sit under them in a second atlas
+const COLS = 4, ROWS = 2, CELL_W = 1024, CELL_H = 640;
+let CAP_H = 120;   // caption cell height: phone captions are bigger (measured from the reference phone recording)   // cover cells are 1.6:1; caption cells sit under them in a second atlas
 let list = PROJECTS.map((p, i) => i);          // indices of the projects in the current filter
 let scroll = 0, target = 0, lastWheel = 0, zoom = 1, fade = 1, fadeTarget = 1, others = 1, hideSlot = 1e9, dpr = 1;
 let W = 0, H = 0, CW = 0, CH = 0, GAP = 0, PITCH = 0, BEND = { a: 0.82, k: 0.68, q: 1.35 };
@@ -331,18 +332,22 @@ vec4 grid(vec2 f, vec2 res){
   float hz = res.y * .5, cz = uG2.w;
   float X = f.x - res.x * .5, Xn = X / (res.x * .5);
   // while scrolling the cards lean with the speed, like cloth: the far side lags (a tilt) and the edges bow
-  float Y = f.y - cz - uGVel * (.75 * Xn + .35 * Xn * Xn);
+  float Y = f.y - cz - uGVel * (.3 * Xn + .12 * Xn * Xn);
   float Yn = Y / hz;
   float A = .58, WB = 1. - A, t = clamp((abs(Yn) - A) / WB, 0., 1.);
   float b = smoothstep(A, 1., abs(Yn));
   float yc = Y + sign(Y) * 7. * hz * WB * (t*t*t - .5*t*t*t*t);   // content packs together as it rolls away
-  float xc = X * (1. + (Yn < 0. ? .55 : .3) * b * Xn * Xn);   // outer corners curl away as a row rolls, inner corners stay sharp
-  float y = yc + cz - uG2.y + uG2.z;
+  float xc = X;
+  // as a row rolls, its edge bows like a curved TV screen: the outer corners round off, the sides stay straight
+  float hwid = (uG2.x * uG.x + (uG2.x - 1.) * uG.y) * .5;
+  float xe = clamp(abs(X) / hwid, 0., 1.05);
+  float bow = .1 * res.y * b * pow(xe, 5.);
+  float y = yc + sign(Y) * bow + cz - uG2.y + uG2.z;
   float ca = 5. * b;
   vec4 cg = gridAt(xc, y, 1.2), cr = gridAt(xc, y - ca, 1.2), cbb = gridAt(xc, y + ca, 1.2);
   vec4 col = vec4(cr.r, cg.g, cbb.b, max(cg.a, max(cr.a, cbb.a)));
-  float gone = smoothstep(-.7, -.83, Yn) + smoothstep(.86, .98, Yn);   // rolled rows vanish before they reach the tabs (and the bottom edge)
-  return col * (1. - .55 * b) * (1. - clamp(gone, 0., 1.));
+  float gone = smoothstep(-.7, -.83, Yn);   // rolled rows vanish before they reach the tabs; the bottom stays bright to the edge
+  return col * (1. - (Yn < 0. ? .55 : .12) * b) * (1. - clamp(gone, 0., 1.));
 }
 
 void main(){
@@ -372,8 +377,8 @@ function size() {
   CW = phone() ? W * 0.68 : W * 0.271; CH = CW / 1.6; GAP = phone() ? W * 0.05 : W * 0.0156; PITCH = CW + GAP;
   BEND = phone() ? { a: 0.66, k: 1.05, q: 2.2 } : { a: 0.82, k: 0.68, q: 1.35 };
   // grid, from the reference: two columns a third of the screen wide, 32px apart; caption band and row pitch scale with the column
-  const cols = phone() ? 1 : 2, colW = phone() ? W * 0.86 : W * 0.3328;
-  G = { cols, colW, gap: phone() ? 0 : W * 0.0167, capH: colW * 0.117, pitch: colW * (phone() ? 0.86 : 0.825), top: phone() ? H * 0.3 : H * 0.285, cz: H * 0.56, hz: H * 0.5 };
+  const cols = phone() ? 1 : 2, colW = phone() ? W * 0.89 : W * 0.3328;
+  G = { cols, colW, gap: phone() ? 0 : W * 0.0167, capH: colW * (phone() ? 0.158 : 0.117), pitch: colW * (phone() ? 0.88 : 0.825), top: phone() ? H * 0.29 : H * 0.285, cz: H * 0.56, hz: H * 0.5 };
   if (gl) gl.viewport(0, 0, cv.width, cv.height);
   scroll = target = Math.round(target / (PITCH || 1)) * PITCH;
   gTarget = gScroll = Math.min(gScroll, gMax());
@@ -384,6 +389,7 @@ function loadAtlas() {
   const atlas = document.createElement('canvas'); atlas.width = COLS * CELL_W; atlas.height = ROWS * CELL_H;
   const ax = atlas.getContext('2d');
   // caption atlas: title, type, the little arrow and the thin line, in white on transparent
+  CAP_H = phone() ? 162 : 120; capPhone = phone();
   const cap = document.createElement('canvas'); cap.width = COLS * CELL_W; cap.height = ROWS * CAP_H;
   const cx = cap.getContext('2d');
   const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
@@ -399,12 +405,14 @@ function loadAtlas() {
   return Promise.all([covers, fontsReady]).then(() => {
     PROJECTS.forEach((p, i) => {
       const x0 = (i % COLS) * CELL_W, y0 = Math.floor(i / COLS) * CAP_H;
-      cx.fillStyle = 'rgba(246,235,211,1)'; cx.font = '600 27px Manrope, system-ui, sans-serif'; cx.textBaseline = 'alphabetic';
-      cx.fillText(p.title, x0 + 2, y0 + 44);
-      cx.fillStyle = 'rgba(246,235,211,.68)'; cx.font = '500 27px Manrope, system-ui, sans-serif';
-      cx.fillText(p.type, x0 + 2, y0 + 84);
-      cx.strokeStyle = 'rgba(246,235,211,.75)'; cx.lineWidth = 2.2; cx.beginPath();          // ↘
-      cx.moveTo(x0 + CELL_W - 26, y0 + 66); cx.lineTo(x0 + CELL_W - 12, y0 + 80); cx.moveTo(x0 + CELL_W - 12, y0 + 70); cx.lineTo(x0 + CELL_W - 12, y0 + 80); cx.lineTo(x0 + CELL_W - 22, y0 + 80); cx.stroke();
+      const k = capPhone ? 1.85 : 1;   // phone: ~14px text under a card that fills the screen
+      cx.fillStyle = 'rgba(246,235,211,1)'; cx.font = '600 ' + 27 * k + 'px Manrope, system-ui, sans-serif'; cx.textBaseline = 'alphabetic';
+      cx.fillText(p.title, x0 + 2, y0 + (capPhone ? 62 : 44));
+      cx.fillStyle = 'rgba(246,235,211,.68)'; cx.font = '500 ' + 27 * k + 'px Manrope, system-ui, sans-serif';
+      cx.fillText(p.type, x0 + 2, y0 + (capPhone ? 128 : 84));
+      const ay = capPhone ? 134 : 80, as = capPhone ? 22 : 14;
+      cx.strokeStyle = 'rgba(246,235,211,.75)'; cx.lineWidth = 2.2 * (capPhone ? 1.5 : 1); cx.beginPath();          // ↘
+      cx.moveTo(x0 + CELL_W - 12 - as, y0 + ay - as); cx.lineTo(x0 + CELL_W - 12, y0 + ay); cx.moveTo(x0 + CELL_W - 12, y0 + ay - as * .7); cx.lineTo(x0 + CELL_W - 12, y0 + ay); cx.lineTo(x0 + CELL_W - 12 - as * .7, y0 + ay); cx.stroke();
       cx.fillStyle = 'rgba(246,235,211,.26)'; cx.fillRect(x0, y0 + CAP_H - 4, CELL_W, 2);   // the thin line
     });
     const tex = (unit, src, mip) => {
@@ -417,14 +425,14 @@ function loadAtlas() {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
     };
-    tex(0, atlas, true); tex(1, cap, true);
+    tex(0, atlas, true); capTex = tex(1, cap, true);
     vidTex = tex(2, document.createElement('canvas'), false);
     gl.uniform1i(u.uAtlas, 0); gl.uniform1i(u.uCap, 1); gl.uniform1i(u.uVid, 2);
   });
 }
 
 /* ---------- hover video: the card under the mouse plays its clip, straight into the GPU ---------- */
-let vidTex = null, vid = null, vidItem = -1, vidReady = false;
+let vidTex = null, vid = null, vidItem = -1, vidReady = false, capPhone = false, capTex = null;
 const vids = {};
 function playVideo(pi) {
   if (pi === vidItem) return;
@@ -541,9 +549,10 @@ function slotAtX(x) {
 }
 // screen point -> which grid cell (same mapping as the shader); returns { j, rect } with the flat card rectangle
 function gridAt(x, y) {
-  const X = x - W / 2, Xn = X / (W / 2), Y = y - G.cz - gVel * (0.75 * Xn + 0.35 * Xn * Xn), Yn = Y / G.hz, A = 0.58, WB = 0.42, t = Math.min(1, Math.max(0, (Math.abs(Yn) - A) / WB));
+  const X = x - W / 2, Xn = X / (W / 2), Y = y - G.cz - gVel * (0.3 * Xn + 0.12 * Xn * Xn), Yn = Y / G.hz, A = 0.58, WB = 0.42, t = Math.min(1, Math.max(0, (Math.abs(Yn) - A) / WB));
   const b = t * t * (3 - 2 * t);
-  const yc = Y + Math.sign(Y) * 7 * G.hz * WB * (t ** 3 - 0.5 * t ** 4), xc = X * (1 + (Yn < 0 ? 0.55 : 0.3) * b * Xn * Xn);
+  const half = (G.cols * G.colW + (G.cols - 1) * G.gap) / 2, xe = Math.min(1.05, Math.abs(X) / half);
+  const yc = Y + Math.sign(Y) * 7 * G.hz * WB * (t ** 3 - 0.5 * t ** 4) + Math.sign(Y) * 0.1 * H * b * xe ** 5, xc = X;
   const yy = yc + G.cz - G.top + gScroll;
   const totalW = G.cols * G.colW + (G.cols - 1) * G.gap, lx = xc + totalW / 2;
   const c = Math.floor(lx / (G.colW + G.gap)), cxx = lx - c * (G.colW + G.gap), r = Math.floor(yy / G.pitch), ly = yy - r * G.pitch;
@@ -564,7 +573,9 @@ function clickAt(x, y) {
   else { target = i * PITCH; kick(); }
 }
 let gHover = -1;
+const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
 function hoverAt(x, y) {
+  if (!canHover) return;
   if (isOpen() || x < 0) { setHot(false); gHover = -1; if (!isOpen()) playVideo(-1); placeGridFrame(); return; }
   if (inGrid()) {
     const h = gridAt(x, y);

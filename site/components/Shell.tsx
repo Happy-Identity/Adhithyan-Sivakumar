@@ -167,7 +167,12 @@ export default function Shell() {
         const inn = fwd ? { s: 1.9, b: 14, d: 640, at: 300 } : { s: .86, b: 10, d: 720, at: 430 }
         const t0 = performance.now(), oe = o?.el, ne = f.el
         const hw = (fwd ? win('home') : w) as any          // Home zooms itself from the inside: no iframe edge ever shows
-        const scaleEl = (el: HTMLIFrameElement, isHome: boolean, z: number) => { if (isHome && hw?.__homeZoom) hw.__homeZoom(z); else el.style.transform = z === 1 ? '' : `scale(${z})` }
+        const pw = (fwd ? w : win('portfolio')) as any     // Portfolio zooms its own wall (sharp cards, bend, colour split)
+        const scaleEl = (el: HTMLIFrameElement, isHome: boolean, z: number) => {
+          if (isHome && hw?.__homeZoom) { hw.__homeZoom(z); return }
+          if (!isHome && pw?.__wallZoom && pw.__wallZoom(z)) { el.style.transform = ''; return }
+          el.style.transform = z === 1 ? '' : `scale(${z})`
+        }
         ne.style.opacity = '0'
         const step = (now: number) => {
           const t = now - t0

@@ -280,6 +280,7 @@ cv.addEventListener('webglcontextrestored', () => { location.replace(location.pa
 const COLS = 5, ROWS = Math.ceil(PROJECTS.length / 5), CELL_W = 768, CELL_H = 480;   // the cover sheet holds every project
 let CAP_H = 120;   // caption cell height: phone captions are bigger (measured from the reference phone recording)   // cover cells are 1.6:1; caption cells sit under them in a second atlas
 let list = PROJECTS.map((p, i) => i);          // indices of the projects in the current filter
+let ez = 1;   // the arrival from Home: the wall itself starts close up (2x) and pulls back
 let scroll = 0, target = 0, lastWheel = 0, zoom = 1, fade = 1, fadeTarget = 1, others = 1, hideSlot = 1e9, dpr = 1;
 let W = 0, H = 0, CW = 0, CH = 0, GAP = 0, PITCH = 0, BEND = { a: 0.82, k: 0.68, q: 1.35 };
 // grid
@@ -537,12 +538,25 @@ function uploadVideo() {
   return true;
 }
 
+/* Home <-> Portfolio (reference 23-42): the Shell drives this each frame. The wall is drawn bigger inside WebGL, so the
+   cards stay sharp, bend at the sides and get the red / yellow colour split on their edges (the shader's split grows
+   with the zoom); the blurred room behind grows with it and the small text fades out while it is big. */
+window.__wallZoom = z => {
+  try {
+    if (inGrid() || isOpen()) return false;
+    ez = z;
+    const bg = document.querySelector('.bg'); if (bg) bg.style.transform = z === 1 ? '' : `scale(${(1.06 * z).toFixed(4)})`;
+    const k = z === 1 ? '' : String(Math.max(0, 1 - (z - 1) * 4));
+    document.querySelectorAll('.filters, .caption').forEach(el => { el.style.opacity = k; });
+    draw(); return true;
+  } catch (e) { return false; }
+};
 function draw() {
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   const hasVid = uploadVideo();
   gl.uniform2f(u.uRes, cv.width, cv.height); gl.uniform1f(u.uDpr, dpr);
   gl.uniform3f(u.uCard, CW, CH, GAP);
-  gl.uniform1f(u.uScroll, scroll); gl.uniform1f(u.uZoom, zoom);
+  gl.uniform1f(u.uScroll, scroll); gl.uniform1f(u.uZoom, zoom * ez);
   gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uOthers, others); gl.uniform1f(u.uHide, hideSlot);
   gl.uniform1f(u.uN, list.length); gl.uniform1f(u.uBendOn, 1);
   gl.uniform1f(u.uA, BEND.a); gl.uniform1f(u.uK, BEND.k); gl.uniform1f(u.uQ, BEND.q);

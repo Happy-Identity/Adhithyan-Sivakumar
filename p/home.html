@@ -801,11 +801,11 @@ body:not(.about) { padding-top: 0; }
   .words .w3 { flex-basis: 100%; text-align: right; }
 }
 </style>
-<link rel="stylesheet" href="transitions.css?v=mxhxhfzu">
-<script src="transitions.js?v=mxhxhfzu"></script>
-<script src="vendor/gsap.min.js?v=mxhxhfzu"></script>
-<script src="vendor/three.min.js?v=mxhxhfzu"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhxhfzu">
+<link rel="stylesheet" href="transitions.css?v=mxhxox6c">
+<script src="transitions.js?v=mxhxox6c"></script>
+<script src="vendor/gsap.min.js?v=mxhxox6c"></script>
+<script src="vendor/three.min.js?v=mxhxox6c"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhxox6c">
 </head>
 <body class="home intro">
 <header class="topbar">
@@ -879,7 +879,8 @@ body:not(.about) { padding-top: 0; }
 window.HOME = {
   image: 'home-hero.jpg',
   person: 'home-hero-mask.png',
-  focusY: .57,   // where he sits, top to bottom (0..1): wide screens keep this in the middle
+  focusY: .57,
+  face: [.61, .38],   // where his face is in the photo (0..1 across, 0..1 down): the move to About flies into it   // where he sits, top to bottom (0..1): wide screens keep this in the middle
   name: 'Adhithyan Sivakumar',
   words: ['Web', '&', 'motion', 'Designer'],
   foot: 'Scroll to watch portfolio',
@@ -941,16 +942,16 @@ window.HOME = {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const cam = new THREE.Camera(), scene = new THREE.Scene();
   const U = { uImg: { value: null }, uCover: { value: [1, 1, 0, 0] }, uGray: { value: playIntro ? 0 : 1 }, uColor: { value: playIntro ? 0 : 1 },
-              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 }, uShift: { value: [0, 0] }, uTv: { value: [0, 0, 0] }, uBand: { value: [0, 0] }, uZoom: { value: 1 } };
+              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 }, uShift: { value: [0, 0] }, uTv: { value: [0, 0, 0] }, uBand: { value: [0, 0] }, uZoom: { value: 1 }, uZc: { value: [.5, .5] } };
   const vert = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
   // the photo: dark → grainy black and white → colour bleeding in with a sideways smear
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false, vertexShader: vert,
     fragmentShader: `precision highp float;
-uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform vec2 uShift; uniform vec3 uTv; uniform vec2 uBand; uniform float uZoom; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
+uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform vec2 uShift; uniform vec3 uTv; uniform vec2 uBand; uniform float uZoom; uniform vec2 uZc; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
-  vec2 t = ((uv - .5) / uZoom + .5 + uShift) * uCover.xy + uCover.zw;                       // cover the screen (uShift: the drift against the mouse)
+  vec2 t = ((uv - uZc) / uZoom + uZc + uShift) * uCover.xy + uCover.zw;                       // cover the screen (uShift: the drift against the mouse)
   t.x = 1. - abs(1. - abs(t.x));                                         // mirrored past the photo's sides (very wide screens)
   vec3 c = texture(uImg, t).rgb;
   float band = uTv.z > 0. ? step(uBand.x, uv.y) * step(uv.y, uBand.x + uBand.y) : 0.;   // a rare TV glitch: one strip slips
@@ -1185,14 +1186,24 @@ void main(){
   });
   // the Home <-> Portfolio move zooms Home from the inside (the photo and the words), so no frame edge shows
   const zEls = [document.querySelector('.words'), document.querySelector('.name')];
-  window.__homeZoom = z => {
-    U.uZoom.value = z; need = true;
+  window.__homeZoom = (z, c) => {
+    U.uZoom.value = z; U.uZc.value = c || [.5, .5]; need = true;
+    if (c) return;   // flying into his face (About): the words are already gone
     zEls.forEach(el => {
       if (!el) return;
       if (z === 1) { el.style.transform = ''; el.style.transformOrigin = ''; return; }
       el.style.transformOrigin = `${innerWidth / 2 - el.offsetLeft}px ${innerHeight / 2 - el.offsetTop}px`;
       el.style.transform = `scale(${z})`;
     });
+  };
+  // Home <-> About (reference 00-31 video): the Shell flies the camera into his face; these help it
+  window.__homeFace = () => {   // his face, as a point on the screen (0..1)
+    const f = H0.face || [.61, .38], cv = U.uCover.value;
+    return [Math.min(.9, Math.max(.1, (f[0] - cv[2]) / cv[0])), Math.min(.9, Math.max(.1, (f[1] - cv[3]) / cv[1]))];
+  };
+  window.__homeWords = show => {   // coming back from About: the words are hidden, then blob in again
+    if (!show) { words.forEach(w => { w.style.opacity = '0'; }); return; }
+    gsap.timeline().add(ink(words[0], 1, 0, .3), 0).add(ink(words[2], 1, 0, .5), .08).add(ink(words[3], 1, 0, .62), .08).add(ink(words[1], 1, 0, .26), .34);
   };
   { const w0 = window.__shellWake; if (w0) window.__shellWake = () => { w0(); need = true; }; }   // coming back on screen: draw at once
   function finish() {
@@ -1222,7 +1233,7 @@ void main(){
   }
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxhxhfzu"></script>
-<script src="smooth.js?v=mxhxhfzu"></script>
+<script src="vendor/lenis.min.js?v=mxhxox6c"></script>
+<script src="smooth.js?v=mxhxox6c"></script>
 </body>
 </html>

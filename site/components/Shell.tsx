@@ -157,6 +157,47 @@ export default function Shell() {
       if (hash && w) try { w.location.replace(w.location.pathname + w.location.search + hash) } catch {}
       if (reduce) return show(k, { hash })
       const o = frames[active], from = active
+      if ((from === 'home' && k === 'about') || (from === 'about' && k === 'home')) {
+        // reference (00-31 video): the camera pulls back a touch, then flies into his face and lands on the About
+        // close-up; back from About it flies out of his face to the whole room and the words blob in again
+        const fwd = from === 'home', oe = o?.el, ne = f.el
+        const hw = (fwd ? win('home') : w) as any
+        const face: number[] = hw?.__homeFace?.() || [.6, .4]
+        const io = (x: number) => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2
+        const cl = (x: number) => Math.min(1, Math.max(0, x))
+        const t0 = performance.now(), END = fwd ? 1950 : 1700
+        ne.style.opacity = '0'
+        if (!fwd) hw?.__homeWords?.(false)
+        let wordsIn = false
+        const step = (now: number) => {
+          const t = now - t0
+          if (fwd) {
+            const z = t < 650 ? 1 - .1 * io(cl(t / 650)) : .9 + 2.5 * Math.pow(cl((t - 650) / 700), 3)
+            hw?.__homeZoom?.(z, face)
+            if (oe) oe.style.filter = `blur(${(10 * cl((t - 1050) / 300)).toFixed(2)}px)`
+            const q = cl((t - 1050) / 900), e = 1 - Math.pow(1 - q, 3)
+            ne.style.opacity = String(cl((t - 1050) / 250))
+            ne.style.transform = q < 1 ? `scale(${(1.3 - .3 * e).toFixed(4)})` : ''
+            ne.style.filter = q < 1 ? `blur(${(10 * Math.pow(1 - e, 1.5)).toFixed(2)}px)` : ''
+          } else {
+            const z = t < 900 ? 3.4 - 2.5 * (1 - Math.pow(1 - cl(t / 900), 3)) : .9 + .1 * io(cl((t - 900) / 600))
+            hw?.__homeZoom?.(z, face)
+            ne.style.opacity = String(cl(t / 250))
+            ne.style.filter = t < 500 ? `blur(${(10 * (1 - t / 500)).toFixed(2)}px)` : ''
+            if (oe) { oe.style.transform = `scale(${(1 + .15 * cl(t / 300)).toFixed(4)})`; oe.style.filter = `blur(${(10 * cl(t / 300)).toFixed(2)}px)` }
+            if (!wordsIn && t > 1250) { wordsIn = true; hw?.__homeWords?.(true) }
+          }
+          if (t < END) requestAnimationFrame(step)
+          else {
+            hw?.__homeZoom?.(1); if (!wordsIn && !fwd) hw?.__homeWords?.(true)
+            ne.style.transform = ''; ne.style.filter = ''; ne.style.opacity = '1'
+            if (oe) { oe.style.transform = ''; oe.style.filter = '' }
+          }
+        }
+        requestAnimationFrame(step)
+        show(k, { hash, holdOld: END + 40 })
+        return
+      }
       if ((from === 'home' && k === 'portfolio') || (from === 'portfolio' && k === 'home')) {
         // reference (23-42 video): one camera move between two layers. Forward, Home pulls back a little and
         // blurs, then Portfolio arrives from very close and settles; back to Home (the name, top left) is the

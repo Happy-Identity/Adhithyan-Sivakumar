@@ -332,8 +332,10 @@ vec4 grid(vec2 f, vec2 res){
   // cards pass over a small roller just under the tabs (and one at the bottom edge): flat until they reach it,
   // then a short tight curl that squashes, darkens and disappears; the outer corners round off as they go over
   float X = f.x - res.x * .5, Xn = X / (res.x * .5);
-  float y = f.y - uGVel * (.3 * Xn + .12 * Xn * Xn);
   float Ye = uGR.x, Yb = uGR.y, R = uGR.z;
+  // the sheet lags as it moves, more the further down it is: card tops stay level, bottoms tilt (a wave down the cloth)
+  float down = max(0., f.y - Ye) / res.y;
+  float y = f.y - uGVel * Xn * (.25 + 2.2 * down);
   float yc = y, u = 0., shade = 1.;
   if (y < Ye) {
     u = (Ye - y) / R;
@@ -348,14 +350,16 @@ vec4 grid(vec2 f, vec2 res){
     yc = Yb + R * th * 1.7;
     shade = pow(cos(th), .8);
   }
-  float xc = X / (1. + .06 * u * u);              // the curl leans toward you a little: the picture widens
+  // a gently curved sheet: a little wider near the top, narrower toward the bottom; the curl leans toward you
+  float sheet = 1. + .035 * (.35 - f.y / res.y);
+  float xc = X / (sheet * (1. + .06 * u * u));
   float hwid = (uG2.x * uG.x + (uG2.x - 1.) * uG.y) * .5;
   float rc = min(R * .7, 60.);
   float lim = hwid - rc * (1. - sqrt(max(0., 1. - u * u)));   // outer corners round off on the roller
   float edge = clamp((lim - abs(xc)) / 1.2 + .5, 0., 1.);
   float yy = yc - uG2.y + uG2.z;
-  float ca = 3. * u;
-  vec4 cg = gridAt(xc, yy, 1.2), cr = gridAt(xc, yy - ca, 1.2), cbb = gridAt(xc, yy + ca, 1.2);
+  float ca = 3. * u, cax = 1.6 * Xn;            // colour fringes: on the curl, and thinly along the outer side edges
+  vec4 cg = gridAt(xc, yy, 1.2), cr = gridAt(xc - cax, yy - ca, 1.2), cbb = gridAt(xc + cax, yy + ca, 1.2);
   vec4 col = vec4(cr.r, cg.g, cbb.b, max(cg.a, max(cr.a, cbb.a)));
   return col * shade * edge;
 }
@@ -561,9 +565,9 @@ function slotAtX(x) {
 }
 // screen point -> which grid cell (same mapping as the shader); returns { j, rect } with the flat card rectangle
 function gridAt(x, y) {
-  const Xn = (x - W / 2) / (W / 2), yv = y - gVel * (0.3 * Xn + 0.12 * Xn * Xn);
+  const Xn = (x - W / 2) / (W / 2), down = Math.max(0, y - G.ye) / H, yv = y - gVel * Xn * (0.25 + 2.2 * down);
   if (yv < G.ye || yv > G.yb) return null;          // on a roller: not clickable
-  const X = x - W / 2, yy = yv - G.top + gScroll;
+  const X = (x - W / 2) / (1 + 0.035 * (0.35 - y / H)), yy = yv - G.top + gScroll;
   const totalW = G.cols * G.colW + (G.cols - 1) * G.gap, lx = X + totalW / 2;
   const c = Math.floor(lx / (G.colW + G.gap)), cxx = lx - c * (G.colW + G.gap), r = Math.floor(yy / G.pitch), ly = yy - r * G.pitch;
   const imgH = G.colW / 1.6;

@@ -949,6 +949,7 @@ float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); 
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
   vec2 t = uv * uCover.xy + uCover.zw;                                   // cover the screen
+  t.x = 1. - abs(1. - abs(t.x));                                         // mirrored past the photo's sides (very wide screens)
   vec3 c = texture(uImg, t).rgb;
   float l = 0.;                                                          // a soft, slightly blurred black-and-white picture
   if (uDone < .5) { for (int i = 0; i < 8; i++) { float a = float(i) * .785; l += dot(texture(uImg, t + vec2(cos(a), sin(a)) * .004).rgb, vec3(.299, .587, .114)); } l /= 8.; }
@@ -1048,8 +1049,13 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
     U.uRes.value = [innerWidth * dpr, innerHeight * dpr]; U.uDpr.value = dpr;
     if (img.naturalWidth) {     // cover the screen with the photo, keeping the face in view
       const ia = img.naturalWidth / img.naturalHeight, sa = innerWidth / innerHeight;
-      const sx = sa > ia ? 1 : sa / ia, sy = sa > ia ? ia / sa : 1;
-      U.uCover.value = [sx, sy, (1 - sx) * .62, (1 - sy) * .35];   // he sits right of centre in the photo: keep him in view on narrow screens
+      let sx = sa > ia ? 1 : sa / ia, sy = sa > ia ? ia / sa : 1;
+      // wide screens: never crop him — keep head to shoes (about 78% of the photo's height) in view; if that leaves
+      // the sides short, the photo is mirrored out at its edges (dark there anyway)
+      const FIT = H0.fit || .74;
+      if (sy < FIT) { sy = FIT; sx = sy * sa / ia; }
+      const top = Math.min(Math.max(H0.focusY != null ? H0.focusY - sy / 2 : .58 - sy / 2, 0), 1 - sy);
+      U.uCover.value = [sx, sy, (1 - sx) * (sx > 1 ? .5 : .62), top];
     }
   }
   const draw = () => renderer.render(scene, cam);

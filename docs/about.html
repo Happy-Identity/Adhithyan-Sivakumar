@@ -1180,7 +1180,7 @@ function build() {
   }
   mask.width = FW; mask.height = FH;
   ready = true; render();
-  if (window.__ptArriveFrom === 'contact' && !window.__ptArrived) { window.__ptArrived = true; arriveFromContact(); }
+  if (window.__ptArriveFrom === 'contact' && !window.__ptArrived && !window.__ptEmbed) { window.__ptArrived = true; arriveFromContact(); }
 }
 function render() {
   if (!ready) return;
@@ -1252,7 +1252,7 @@ document.addEventListener('pointerleave', () => { last = null; });
 (function live() {   // redraw the grain every frame (paused when the tab is hidden or the portrait is scrolled away)
   const tick = now => {
     requestAnimationFrame(tick);
-    if (!ready || !glReady || document.hidden || (scrollY > innerHeight * 1.2 && innerWidth >= 810)) return;
+    if (!ready || !glReady || document.hidden || (window.__ptEmbed && !window.__ptShown) || (scrollY > innerHeight * 1.2 && innerWidth >= 810)) return;
     glDraw(now);
     if (!raf) render();
   };
@@ -1314,7 +1314,8 @@ function measureContact() {   // lay the Contacts page out invisibly at this win
   }, 600);
   document.body.appendChild(f);
 }
-if (!new URLSearchParams(location.search).has('measure')) {
+window.__setContactBox = b => { contactBox = b; };
+if (!new URLSearchParams(location.search).has('measure') && !new URLSearchParams(location.search).has('embed') && !('onpagereveal' in window)) {
   setTimeout(measureContact, 1500);
   let mt; addEventListener('resize', () => { clearTimeout(mt); contactBox = null; mt = setTimeout(measureContact, 800); });
 }
@@ -1412,6 +1413,7 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
 });
 /* Contacts -> About (the reference plays the same move backwards): the eyes strip grows back to the full
    portrait, the colour slides in from the left as streaks and settles, then the heading inks in */
+window.__ptEnter = box => { window.__ptBox = box; window.__ptArrived = true; window.__ptShown = true; arriveFromContact(); };
 function arriveFromContact() {
   const finish = () => {
     document.documentElement.classList.remove('pt-from-contact');
@@ -1501,7 +1503,8 @@ else {
     let k = 0;
     entries.forEach(en => { if (en.isIntersecting) { io.unobserve(en.target); reveal(en.target, (k++) * 110); } });
   }, { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
-  const startInks = () => inks.forEach(el => io.observe(el));
+  if (window.__ptSettled) inks.forEach(el => { if (el.getBoundingClientRect().top < innerHeight) { el.__settled = true; el.classList.remove('pre'); } });   // arrived after a finished move: already shown
+  const startInks = () => inks.forEach(el => { if (!el.__settled) io.observe(el); });
   if (window.__ptArriveFrom === 'contact') window.__ptAfterMorph = startInks; else startInks();
 }
 

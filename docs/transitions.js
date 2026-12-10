@@ -13,6 +13,20 @@
 
   // the styles live in transitions.css, linked in each page's <head> (the opt-in must be there from the start)
 
+  /* Smoothness: About and Contacts each keep the other page ready in a hidden frame. A click animates straight
+     into that ready page (nothing reloads mid-move); only when the move has finished does the address change,
+     and the browser swaps two identical pictures. */
+  const embed = new URLSearchParams(location.search).has('embed');
+  if (embed) {
+    window.__ptEmbed = true;
+    document.documentElement.classList.add('pt-embed');
+    if (here === 'about.html') window.__ptArriveFrom = 'contact';          // text waits for the grow-back
+    if (here === 'index.html') document.documentElement.classList.add('pt-arrive');   // frame and links wait for the morph
+  }
+  let settled = null;
+  try { settled = sessionStorage.getItem('pt-settled'); sessionStorage.removeItem('pt-settled'); } catch (e) {}
+  if (settled === here) { window.__ptSettled = true; document.documentElement.classList.add('pt-settled'); }
+
   // arriving on Contacts after the About morph: the portrait is already in place; its frame draws in,
   // then the links ink in and the rest of the page fades up (as in the reference)
   let arrive = null;
@@ -21,16 +35,17 @@
     try { window.__ptBox = JSON.parse(sessionStorage.getItem('pt-box')); } catch (e) {}
     if (window.__ptBox) { window.__ptArriveFrom = 'contact'; document.documentElement.classList.add('pt-from-contact'); }
   }
-  if (arrive === 'from-about' && here === 'index.html' && !reduce) {
-    document.documentElement.classList.add('pt-arrive');
-    const start = () => {
-      const de = document.documentElement;
+  const arriveContact = () => {
+    const de = document.documentElement;
       setTimeout(() => de.classList.add('pt-arrive-frame'), 60);
       setTimeout(() => document.querySelectorAll('.social a').forEach((el, i) => { el.style.opacity = '0'; de.classList.add('pt-arrive-links'); inkOut(el, i * 60, 520, true); }), 260);
       setTimeout(() => de.classList.add('pt-arrive-rest'), 420);
       setTimeout(() => de.classList.remove('pt-arrive', 'pt-arrive-frame', 'pt-arrive-links', 'pt-arrive-rest'), 1600);
-    };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  };
+  if (embed && here === 'index.html') window.__ptArrive = () => { document.documentElement.classList.add('pt-arrive'); arriveContact(); };
+  if (arrive === 'from-about' && here === 'index.html' && !reduce) {
+    document.documentElement.classList.add('pt-arrive');
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arriveContact); else arriveContact();
   }
 
   // which kind of transition: set on the arriving page (it owns the animation) and on the leaving one
@@ -88,6 +103,40 @@
     return [];
   };
 
+  // the other page, ready and waiting
+  let ready = null, readyFor = null;
+  function preload() {
+    if (embed || reduce || !('onpagereveal' in window)) return;
+    const target = here === 'about.html' ? 'index.html' : here === 'index.html' ? 'about.html' : null;
+    if (!target) return;
+    if (ready) ready.remove();
+    const f = document.createElement('iframe');
+    f.className = 'pt-ready'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.src = target + '?embed=1';
+    f.onload = () => setTimeout(() => {
+      readyFor = target; window.__ptReady = f;
+      if (here === 'about.html' && window.__setContactBox) {       // where the Contacts strip sits, for the morph
+        try {
+          const d = f.contentDocument, el = d.getElementById('portrait'), st = d.getElementById('stipple');
+          const r = el.getBoundingClientRect(), m = st ? new DOMMatrixReadOnly(f.contentWindow.getComputedStyle(st).transform) : null;
+          window.__setContactBox({ L: r.left, T: r.top, W: r.width, H: r.height, s: m && m.a > 0 ? m.a : 1, vw: innerWidth, vh: innerHeight });
+        } catch (e) {}
+      }
+    }, 900);
+    document.body.appendChild(f); ready = f; readyFor = null;
+  }
+  if (!embed) {
+    const kick = () => setTimeout(preload, 1200);
+    if (document.readyState === 'complete') kick(); else addEventListener('load', kick);
+    let rt; addEventListener('resize', () => { clearTimeout(rt); readyFor = null; rt = setTimeout(preload, 900); });
+  }
+  const showReady = () => { ready.classList.add('is-on'); document.documentElement.classList.add('pt-showing'); };
+  const settleAndGo = (to, href) => {
+    try { sessionStorage.setItem('pt-settled', to); } catch (e) {}
+    location.href = href;
+  };
+  const nextFrames = (w, n, cb) => n ? w.requestAnimationFrame(() => nextFrames(w, n - 1, cb)) : cb();
+
   // run the leaving animation, then change page
   let leaving = false;
   document.addEventListener('click', e => {
@@ -103,6 +152,31 @@
     const go = () => { location.href = url.href; };
     if (reduce) return go();
     const els = textToDissolve();
+    const fw = ready && readyFor === to ? ready.contentWindow : null;
+    if (here === 'about.html' && to === 'index.html' && window.__morphToContact && fw && fw.__ptArrive && scrollY < innerHeight * 0.5) {
+      els.forEach((el, i) => inkOut(el, i * 15, 240));
+      setTimeout(() => window.__morphToContact().then(ok => {
+        if (!ok) return go();
+        showReady(); fw.__ptArrive();                        // the strip is now exactly where Contacts has it
+        setTimeout(() => settleAndGo(to, url.href), 1500);
+      }), 230);
+      return;
+    }
+    if (here === 'index.html' && to === 'about.html' && fw && fw.__ptEnter) {
+      const pr = document.getElementById('portrait'), sp = document.getElementById('stipple');
+      const r = pr.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < innerHeight) {
+        const m = sp ? new DOMMatrixReadOnly(getComputedStyle(sp).transform) : null;
+        const box = { L: r.left, T: r.top, W: r.width, H: r.height, s: m && m.a > 0 ? m.a : 1, vw: innerWidth, vh: innerHeight };
+        document.documentElement.classList.add('pt-leave');
+        els.forEach((el, i) => inkOut(el, i * 25, 230));
+        setTimeout(() => {
+          fw.__ptEnter(box);                                  // About (already loaded) takes the strip's place…
+          nextFrames(fw, 2, () => { showReady(); setTimeout(() => settleAndGo(to, url.href), 1700); });   // …and grows from it
+        }, 260);
+        return;
+      }
+    }
     if (here === 'about.html' && to === 'index.html' && window.__morphToContact) {
       els.forEach((el, i) => inkOut(el, i * 15, 240));          // the reference blobs the text away first (~0.25 s)
       setTimeout(() => window.__morphToContact().then(ok => {
@@ -133,7 +207,8 @@
     if (!e.persisted) return;
     leaving = false;
     touched.splice(0).forEach(el => { el.style.filter = ''; el.style.opacity = ''; });
-    document.documentElement.classList.remove('pt-leave');
+    document.documentElement.classList.remove('pt-leave', 'pt-showing');
+    if (ready) ready.classList.remove('is-on');
     if (window.__restoreMorph) window.__restoreMorph();
   });
 })();

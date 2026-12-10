@@ -358,7 +358,8 @@ vec4 grid(vec2 f, vec2 res){
   float lim = hwid - rc * (1. - sqrt(max(0., 1. - u * u)));   // outer corners round off on the roller
   float edge = clamp((lim - abs(xc)) / 1.2 + .5, 0., 1.);
   float yy = yc - uG2.y + uG2.z;
-  float ca = 3. * u, cax = 1.6 * Xn;            // colour fringes: on the curl, and thinly along the outer side edges
+  float pr = floor(yy / uG.z), inImg = step(yy - pr * uG.z, uG.x / 1.6);   // 1 on a picture, 0 on its caption
+  float ca = 3. * u * inImg, cax = 1.6 * Xn * inImg;   // colour fringes on pictures only: on the curl and along the outer side edges
   vec4 cg = gridAt(xc, yy, 1.2), cr = gridAt(xc - cax, yy - ca, 1.2), cbb = gridAt(xc + cax, yy + ca, 1.2);
   vec4 col = vec4(cr.r, cg.g, cbb.b, max(cg.a, max(cr.a, cbb.a)));
   return col * shade * edge;
@@ -392,8 +393,14 @@ function size() {
   BEND = phone() ? { a: 0.66, k: 1.05, q: 2.2 } : { a: 0.82, k: 0.68, q: 1.35 };
   // grid, from the reference: two columns a third of the screen wide, 32px apart; caption band and row pitch scale with the column
   const cols = phone() ? 1 : 2, colW = phone() ? W * 0.89 : Math.min(W * 0.44, W * 0.228 + 201);
-  G = { cols, colW, gap: phone() ? 0 : W * 0.0115 + 10, capH: colW * (phone() ? 0.158 : 0.127), pitch: colW * (phone() ? 0.88 : 0.825), top: phone() ? H * 0.27 : H * 0.285, cz: H * 0.56, hz: H * 0.5,
-        ye: phone() ? H * 0.19 : H * 0.25, yb: H * 0.99, r: phone() ? Math.max(16, H * 0.045) : H * 0.105 };   // roller line under the tabs, one at the bottom edge, roller radius
+  G = { cols, colW, gap: phone() ? 0 : W * 0.0115 + 10, capH: colW * (phone() ? 0.158 : 0.127), pitch: colW * (phone() ? 0.88 : 0.825), cz: H * 0.56, hz: H * 0.5 };
+  // everything hangs from the tabs (not from the screen height), with the reference's spacing:
+  // the curl starts ~105px below the tabs, the resting row ~130px below them, the curl is ~70px tall on desktop
+  const tabsY = H * 0.122 + 9;
+  G.ye = tabsY + (phone() ? 52 : Math.max(80, colW * 0.21));
+  G.r = phone() ? 24 : Math.max(46, colW * 0.14);
+  G.top = Math.max(G.ye + 6, tabsY + (phone() ? 86 : Math.max(100, colW * 0.26)));
+  G.yb = H * 0.99;
   if (gl) gl.viewport(0, 0, cv.width, cv.height);
   scroll = target = Math.round(target / (PITCH || 1)) * PITCH;
   gTarget = gScroll = Math.min(gScroll, gMax());

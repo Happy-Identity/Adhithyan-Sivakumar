@@ -976,6 +976,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* Adhi's portrait */
 const PHOTO = 'adhi.jpg';
+const PHOTO_MASK = 'adhi-mask.png';   // white where he is: the dotted half shows only him (make a new one if the photo changes)
 /* Where the face is in the photo (0–1): its centre line and eye height. The page places that
    centre line exactly on the colour/dots split and the eyes at EYES_AT of the screen height. */
 const FACE_X = 0.51, FACE_EYES_Y = 0.215, EYES_AT = 0.42, ZOOM = 1.25;
@@ -1006,7 +1007,7 @@ let ctx = null;                         // 2D fallback only (no WebGL2)
 const GRAIN_RATE = 6.5;
 const light2d = document.createElement('canvas'), dark2d = document.createElement('canvas');   // static fallback
 const U = {
-  uPhoto: { value: null }, uMask: { value: null }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uImg: { value: [0, 0, 1, 1] },
+  uPhoto: { value: null }, uPM: { value: null }, uHasPM: { value: 0 }, uMask: { value: null }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uImg: { value: [0, 0, 1, 1] },
   uSplit: { value: 0 }, uT: { value: 0 }, uFade: { value: 0 }, uClip: { value: [-1e5, -1e5, 1e5, 1e5] },
   uPhone: { value: 0 }, uSmooth: { value: 0 }, uStreak: { value: 0 }, uEye: { value: [0, 0, 1] }, uHB: { value: 1e5 }, uColorO: { value: 1 }, uDotsO: { value: 1 }, uMaskSize: { value: [1, 1] }, uBrush: { value: 0 }, uSpeck: { value: null }, uG: { value: [1, 1] },
 };
@@ -1020,7 +1021,7 @@ if (window.THREE) try {
     glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: `in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `precision highp float; precision highp int;
-uniform sampler2D uPhoto, uMask, uSpeck;
+uniform sampler2D uPhoto, uMask, uSpeck, uPM; uniform float uHasPM;
 uniform vec2 uRes, uMaskSize, uG; uniform vec4 uImg, uClip;
 uniform float uDpr, uSplit, uT, uFade, uPhone, uHB, uColorO, uDotsO, uBrush, uSmooth, uStreak;
 uniform vec3 uEye;   // eyes centre and eye distance, in layer CSS px
@@ -1032,7 +1033,8 @@ void main(){
   vec2 uv = (css - uImg.xy) / uImg.zw;
   bool inImg = uv.x >= 0. && uv.y >= 0. && uv.x <= 1. && uv.y <= 1.;
   vec3 photo = texture(uPhoto, clamp(uv, 0., 1.)).rgb;
-  float l = inImg ? dot(photo, vec3(.299, .587, .114)) : 1.;
+  float pmk = uHasPM > .5 ? texture(uPM, clamp(uv, 0., 1.)).r : 1.;   // only he becomes dots: the room behind stays plain paper
+  float l = inImg ? mix(1., dot(photo, vec3(.299, .587, .114)), pmk) : 1.;
   float d = 1. - l;
   float kL = clamp(d * 1.1 - .04, 0., 1.);
   float kD = d < .06 ? 0. : clamp(.18 + d * 1.15, 0., 1.) * smoothstep(.06, .18, d);
@@ -1207,6 +1209,7 @@ function build() {
   const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const textFade = innerWidth >= 810 ? (u => 1 - 0.92 * smooth01((u - 0.54) / 0.12)) : null;   // keep the text column almost clean
   if (three) {   // upload the photo once; the shader does the rest every frame
+    if (!window.__pmLoad && PHOTO_MASK) { window.__pmLoad = 1; const mi = new Image(); mi.onload = () => { const mt = new THREE.Texture(mi); mt.flipY = false; mt.colorSpace = THREE.NoColorSpace; mt.minFilter = mt.magFilter = THREE.LinearFilter; mt.generateMipmaps = false; mt.needsUpdate = true; U.uPM.value = mt; U.uHasPM.value = 1; if (three && !raf) glDraw(performance.now()); }; mi.src = PHOTO_MASK; }
     if (!U.uPhoto.value) { const t = new THREE.Texture(img); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; U.uPhoto.value = t; }
     three.srt.setSize(GW, GH); U.uG.value = [GW, GH];
     U.uRes.value = [W, H]; U.uDpr.value = dpr; U.uImg.value = [cx, cy, cw, ch];
@@ -1354,7 +1357,7 @@ document.addEventListener('pointerleave', () => { last = null; });
    Contacts eyes strip (~0.5 s): the frame closes in to the face and then to the eyes band, the colour half
    smears sideways into streaks and fades, the dotted face stays. Then the page changes underneath. ---------- */
 window.__face = null;
-const EYES_CROP = { x: 153, y: 303, w: 1120, h: 290 };   // where adhi-eyes.jpg sits inside adhi.jpg (measured)
+const EYES_CROP = { x: 188, y: 306, w: 1120, h: 290 };   // where adhi-eyes.jpg sits inside adhi.jpg (measured)
 window.__face = { ex: EYES_CROP.x + 0.47 * EYES_CROP.w, ey: EYES_CROP.y + EYES_CROP.h / 2, ed: 0.166 * EYES_CROP.w };   // eyes centre and eye distance in the photo
 let contactBox = null;
 function measureContact() {   // lay the Contacts page out invisibly at this window size and read where its portrait is

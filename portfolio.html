@@ -339,18 +339,18 @@ vec4 grid(vec2 f, vec2 res){
     u = (Ye - y) / R;
     if (u >= 1.) return vec4(0.);
     float th = asin(u);
-    yc = Ye - R * th * 2.2;                     // more content packs into the curl than it occupies
+    yc = Ye - R * th * 1.7;                     // more content packs into the curl than it occupies
     shade = pow(cos(th), .8);
   } else if (y > Yb) {
     u = (y - Yb) / R;
     if (u >= 1.) return vec4(0.);
     float th = asin(u);
-    yc = Yb + R * th * 2.2;
+    yc = Yb + R * th * 1.7;
     shade = pow(cos(th), .8);
   }
   float xc = X / (1. + .06 * u * u);              // the curl leans toward you a little: the picture widens
   float hwid = (uG2.x * uG.x + (uG2.x - 1.) * uG.y) * .5;
-  float rc = R * 1.25;
+  float rc = min(R * .7, 60.);
   float lim = hwid - rc * (1. - sqrt(max(0., 1. - u * u)));   // outer corners round off on the roller
   float edge = clamp((lim - abs(xc)) / 1.2 + .5, 0., 1.);
   float yy = yc - uG2.y + uG2.z;
@@ -389,13 +389,14 @@ function size() {
   // grid, from the reference: two columns a third of the screen wide, 32px apart; caption band and row pitch scale with the column
   const cols = phone() ? 1 : 2, colW = phone() ? W * 0.89 : Math.min(W * 0.44, W * 0.228 + 201);
   G = { cols, colW, gap: phone() ? 0 : W * 0.0115 + 10, capH: colW * (phone() ? 0.158 : 0.127), pitch: colW * (phone() ? 0.88 : 0.825), top: phone() ? H * 0.27 : H * 0.285, cz: H * 0.56, hz: H * 0.5,
-        ye: phone() ? H * 0.19 : H * 0.215, yb: H * 0.975, r: Math.max(16, H * 0.034) };   // roller line under the tabs, one at the bottom edge, roller radius
+        ye: phone() ? H * 0.19 : H * 0.25, yb: H * 0.99, r: phone() ? Math.max(16, H * 0.045) : H * 0.105 };   // roller line under the tabs, one at the bottom edge, roller radius
   if (gl) gl.viewport(0, 0, cv.width, cv.height);
   scroll = target = Math.round(target / (PITCH || 1)) * PITCH;
   gTarget = gScroll = Math.min(gScroll, gMax());
 }
 const gRows = () => Math.ceil(list.length / G.cols);
-const gMax = () => Math.max(0, G.top + gRows() * G.pitch - H * 0.78);
+// the scroll ends when the last row's caption line reaches the bottom of the screen (as on the reference)
+const gMax = () => Math.max(0, G.top + (gRows() - 1) * G.pitch + G.colW / 1.6 + G.capH - H * 0.985);
 function loadAtlas() {
   const atlas = document.createElement('canvas'); atlas.width = COLS * CELL_W; atlas.height = ROWS * CELL_H;
   const ax = atlas.getContext('2d');

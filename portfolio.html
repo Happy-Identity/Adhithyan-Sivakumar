@@ -43,7 +43,8 @@ body.is-open .topbar nav a { color: var(--ink-muted); }
 body.is-open .topbar nav a[aria-current="page"], body.is-open .topbar nav a:hover { color: var(--ink); }
 
 /* filters + view switch */
-.filters { position: fixed; z-index: 5; left: 50%; top: 21vh; transform: translateX(-50%); display: flex; align-items: center; gap: 52px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; transition: opacity .5s ease; }
+.filters { position: fixed; z-index: 5; left: 50%; top: 21vh; transform: translateX(-50%); display: flex; align-items: center; gap: 52px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; transition: opacity .5s ease, top .8s cubic-bezier(.22, 1, .36, 1); }
+body.is-grid .filters { top: 12.2vh; }   /* the tabs rise in the grid view, as on the reference */
 .tabs { display: flex; gap: 16px; }
 .tabs button { color: rgba(246, 235, 211, .55); transition: color .2s ease; }
 .tabs button[aria-pressed="true"], .tabs button:hover { color: var(--light); }
@@ -59,10 +60,6 @@ body.is-open .topbar nav a[aria-current="page"], body.is-open .topbar nav a:hove
 .frame i::before { left: 6px; top: 0; width: 1px; height: 13px; }
 .frame i::after { top: 6px; left: 0; width: 13px; height: 1px; }
 .frame .tl { left: -7px; top: -7px; } .frame .tr { right: -7px; top: -7px; } .frame .bl { left: -7px; bottom: -7px; } .frame .br { right: -7px; bottom: -7px; }
-.preview { position: absolute; inset: 11px; overflow: hidden; opacity: 0; transition: opacity .35s ease; }
-.preview.is-on { opacity: 1; }
-.preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; }
-.preview img.is-on { opacity: 1; animation: drift 3.2s ease-out both; }
 @keyframes drift { from { transform: scale(1.08); } to { transform: scale(1); } }
 
 /* project name under the frame */
@@ -70,12 +67,20 @@ body.is-open .topbar nav a[aria-current="page"], body.is-open .topbar nav a:hove
 .caption b { display: block; font-family: var(--font-display); font-weight: 600; font-size: 23px; letter-spacing: -0.02em; color: var(--light); }
 .caption span { display: block; margin-top: 4px; font-size: 17px; font-weight: 500; letter-spacing: -0.02em; color: rgba(246, 235, 211, .55); }
 .note { position: fixed; z-index: 5; left: 50%; bottom: 5.5vh; transform: translateX(-50%); font-size: 12px; font-weight: 500; color: rgba(246, 235, 211, .42); transition: opacity .5s ease; }
-body.is-open .filters, body.is-open .frame, body.is-open .caption, body.is-open .note, body.is-grid .frame, body.is-grid .caption { opacity: 0; pointer-events: none; }
+body.is-open .filters, body.is-open .frame, body.is-open .caption, body.is-open .note, body.is-grid .frame, body.is-grid .caption, body.is-grid .note { opacity: 0; pointer-events: none; }
 
 /* grid view */
 .grid { position: fixed; inset: 0; z-index: 3; overflow-y: auto; padding: calc(21vh + 60px) 6vw 12vh; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px 24px; align-content: start; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
-body.is-grid .grid { opacity: 1; pointer-events: auto; }
-body.is-grid #wall { opacity: 0 !important; pointer-events: none; }
+body.no-gl .grid { opacity: 1; pointer-events: auto; }
+body.no-gl #wall { display: none; }
+/* the "+" frame around the hovered card in the grid view */
+.gframe { position: fixed; z-index: 4; pointer-events: none; border: 1px solid rgba(246, 235, 211, .14); opacity: 0; transition: opacity .3s ease; }
+.gframe.is-on { opacity: 1; }
+.gframe i { position: absolute; width: 13px; height: 13px; }
+.gframe i::before, .gframe i::after { content: ""; position: absolute; background: rgba(246, 235, 211, .9); }
+.gframe i::before { left: 6px; top: 0; width: 1px; height: 13px; }
+.gframe i::after { top: 6px; left: 0; width: 13px; height: 1px; }
+.gframe .tl { left: -7px; top: -7px; } .gframe .tr { right: -7px; top: -7px; } .gframe .bl { left: -7px; bottom: -7px; } .gframe .br { right: -7px; bottom: -7px; }
 .grid a { text-decoration: none; display: block; }
 .grid img { width: 100%; aspect-ratio: 1.625; object-fit: cover; display: block; transition: transform .5s cubic-bezier(.22,1,.36,1); }
 .grid a:hover img { transform: scale(.96); }
@@ -86,7 +91,7 @@ body.is-grid #wall { opacity: 0 !important; pointer-events: none; }
 .media { position: fixed; z-index: 6; left: 0; top: 0; bottom: 0; width: 66.6667vw; overflow-y: auto; padding: 88px 24px 24px 25px; display: flex; flex-direction: column; gap: 24px; visibility: hidden; scrollbar-width: none; }
 .media::-webkit-scrollbar { display: none; }
 body.is-open .media.is-shown { visibility: visible; }
-.media img { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; }
+.media img, .media video { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; background: #241a12; }
 .flyer { position: fixed; z-index: 7; object-fit: cover; pointer-events: none; will-change: left, top, width, height; }
 .panel { position: fixed; z-index: 8; top: 0; right: 0; bottom: 0; width: 33.3333vw; background: var(--paper); color: var(--ink); overflow-y: auto; padding: 88px 24px 40px 26px; transform: translateX(101%); transition: transform .95s cubic-bezier(.7, 0, .2, 1); box-shadow: -18px 0 50px rgba(10, 6, 3, .35); }
 body.is-open .panel { transform: none; }
@@ -134,7 +139,6 @@ body.is-open .panel { transform: none; }
   .views { gap: 10px; }
   .views button, .views svg { width: 19px; height: 13px; }
   .frame { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 12px); }
-  .preview { inset: 6px; }
   .caption { top: calc(50% + var(--ch) / 2 + 20px); }
   .caption b { font-size: 14.5px; } .caption span { font-size: 11px; margin-top: 2px; }
   .note { display: none; }
@@ -148,7 +152,7 @@ body.is-open .panel { transform: none; }
   .panel .lead { font-size: 13.5px; margin-bottom: 26px; }
   .facts { font-size: 13px; gap: 8px 14px; }
   .panel-media { display: flex; flex-direction: column; gap: 12px; margin-top: 30px; }
-  .panel-media img { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; }
+  .panel-media img, .panel-media video { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; }
 }
 @media (min-width: 810px) { .panel-media { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -176,11 +180,12 @@ body.is-open .panel { transform: none; }
   </div>
 </div>
 
-<div class="frame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><div class="preview"></div></div>
+<div class="frame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
 <div class="caption" aria-live="polite"><b class="ink">&nbsp;</b><span class="ink">&nbsp;</span></div>
 <p class="note">Sample projects — replace with Adhi's real work</p>
 
 <div class="grid" aria-label="All projects"></div>
+<div class="gframe" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
 
 <div class="media" aria-label="Project images"></div>
 <aside class="panel" aria-label="Project details">
@@ -228,24 +233,36 @@ function inkIn(el, delay = 0, dur = 800) {
   requestAnimationFrame(step);
 }
 
-/* ---------- The curved wall (WebGL2) ---------- */
+/* ---------- WebGL2: the curved wall and the bento grid (both measured from the reference recordings) ---------- */
 const cv = $('#wall');
 const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: true });
-const COLS = 4, ROWS = 2, CELL_W = 1024, CELL_H = 630;
+const COLS = 4, ROWS = 2, CELL_W = 1024, CELL_H = 640, CAP_H = 120;   // cover cells are 1.6:1; caption cells sit under them in a second atlas
 let list = PROJECTS.map((p, i) => i);          // indices of the projects in the current filter
 let scroll = 0, target = 0, lastWheel = 0, zoom = 1, fade = 1, fadeTarget = 1, others = 1, hideSlot = 1e9, dpr = 1;
 let W = 0, H = 0, CW = 0, CH = 0, GAP = 0, PITCH = 0, BEND = { a: 0.82, k: 0.68, q: 1.35 };
+// grid
+let gmix = 0, gmixTarget = 0, gScroll = 0, gTarget = 0, G = { colW: 0, gap: 0, pitch: 0, capH: 0, cols: 2, top: 0, cz: 0, hz: 0 }, gHide = -1;
 const u = {};
 let prog = null;
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uAtlas; uniform vec2 uRes; uniform vec3 uCard; uniform float uScroll, uZoom, uFade, uOthers, uHide, uN, uBendOn, uDpr, uA, uK, uQ;
-uniform int uIdx[16];
+uniform sampler2D uAtlas, uCap, uVid;
+uniform vec2 uRes; uniform vec3 uCard;
+uniform float uScroll, uZoom, uFade, uOthers, uHide, uN, uBendOn, uDpr, uA, uK, uQ, uMode, uAlpha, uHasVid, uVidProg;
+uniform int uIdx[16]; uniform int uVidItem, uGHide;
+uniform vec4 uG; uniform vec4 uG2;   // grid: colW, gap, pitch, capH | cols, top, scroll, centreY
 out vec4 o;
 
-// the wall: flat-ish in the middle, rolling toward the viewer at both ends (taller, squeezed, with colour fringes)
+vec3 itemRGB(int idx, vec2 uv){
+  if (idx == uVidItem && uHasVid > .5) return texture(uVid, uv).rgb;   // the hovered card plays its video
+  vec2 cell = vec2(float(idx % ${COLS}), float(idx / ${COLS}));
+  vec2 st = (cell + uv * vec2(${(CELL_W - 2) / CELL_W}, ${(CELL_H - 2) / CELL_H}) + vec2(${1 / CELL_W}, ${1 / CELL_H})) / vec2(${COLS}., ${ROWS}.);
+  return texture(uAtlas, st).rgb;
+}
+
+// ---- the wall: flat-ish middle, both ends roll toward the viewer (taller, squeezed, colour fringes)
 float bendAt(float X){ return smoothstep(uA, 1., abs(X)) * uBendOn; }
 float arcAt(float X, float hx){
   float WB = 1. - uA, t = clamp((abs(X) - uA) / WB, 0., 1.);
@@ -260,32 +277,76 @@ vec4 cardAt(float s, float yw, float slot0){
   float aa = 1.2 / uZoom;
   float m = clamp((hw - abs(lx)) / aa + .5, 0., 1.) * clamp((hh - abs(yw)) / aa + .5, 0., 1.);
   if (m <= 0.) return vec4(0.);
-  int k = int(mod(i, uN));
-  int idx = uIdx[k];
-  float cu = lx / uCard.x + .5, cvv = yw / uCard.y + .5;
-  vec2 cell = vec2(float(idx % ${COLS}), float(idx / ${COLS}));
-  vec2 uv = (cell + vec2(cu, cvv) * vec2(${(CELL_W - 2) / CELL_W}, ${(CELL_H - 2) / CELL_H}) + vec2(${1 / CELL_W}, ${1 / CELL_H})) / vec2(${COLS}., ${ROWS}.);
-  vec4 c = texture(uAtlas, uv);
+  int idx = uIdx[int(mod(i, uN))];
+  vec3 c = itemRGB(idx, vec2(lx / uCard.x + .5, yw / uCard.y + .5));
   float a = m * uFade * (abs(i - slot0) < .5 ? (i == uHide ? 0. : 1.) : uOthers);
-  return vec4(c.rgb, 1.) * a;
+  return vec4(c, 1.) * a;
 }
-void main(){
-  vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;
-  vec2 res = uRes / uDpr;
+vec4 wall(vec2 f, vec2 res){
   float hx = res.x * .5;
   float X = (f.x - hx) / hx, Y = f.y - res.y * .5;
   float b = bendAt(X);
-  float H = (1. + .035 * X * X + uK * b) * uZoom;
-  float yw = Y / H;
+  float Hs = (1. + .035 * X * X + uK * b) * uZoom;
+  float yw = Y / Hs;
   float s = arcAt(X, hx) / uZoom;
   float slot0 = floor(uScroll / (uCard.x + uCard.z) + .5);
-  float ca = 7. * b + 1.2 * (1. - uZoom) * 20.;           // colour fringes at the rolled ends (and a little while moving)
-  vec4 cg = cardAt(s, yw, slot0);
-  vec4 cr = cardAt(s - ca, yw, slot0);
-  vec4 cb = cardAt(s + ca, yw, slot0);
+  float ca = 7. * b + 24. * (1. - uZoom);
+  vec4 cg = cardAt(s, yw, slot0), cr = cardAt(s - ca, yw, slot0), cb = cardAt(s + ca, yw, slot0);
   vec4 col = vec4(cr.r, cg.g, cb.b, max(cg.a, max(cr.a, cb.a)));
-  col.rgb *= 1. - .18 * b;                                  // the rolled ends sit a touch darker
-  o = col;
+  col.rgb *= 1. - .18 * b;
+  return col;
+}
+
+// ---- the bento grid: two columns that scroll; rows roll away at the top and bottom of the screen
+vec4 gridAt(float x, float y, float aa){
+  float colW = uG.x, gap = uG.y, pitch = uG.z, capH = uG.w, cols = uG2.x;
+  float imgH = colW / 1.6;
+  float totalW = cols * colW + (cols - 1.) * gap;
+  float lx = x + totalW * .5;
+  float c = floor(lx / (colW + gap)), cx = lx - c * (colW + gap);
+  float r = floor(y / pitch), ly = y - r * pitch;
+  if (c < 0. || c >= cols || r < 0.) return vec4(0.);
+  int j = int(r * cols + c);
+  if (float(j) >= uN) return vec4(0.);
+  int idx = uIdx[j];
+  if (j == uGHide) return vec4(0.);
+  float mx = clamp((colW * .5 - abs(cx - colW * .5)) / aa + .5, 0., 1.);
+  if (ly < imgH + aa) {
+    float my = clamp((imgH * .5 - abs(ly - imgH * .5)) / aa + .5, 0., 1.);
+    return vec4(itemRGB(idx, vec2(cx / colW, ly / imgH)), 1.) * mx * my;
+  }
+  float v = (ly - imgH) / capH;
+  if (v > 1.) return vec4(0.);
+  vec2 cell = vec2(float(idx % ${COLS}), float(idx / ${COLS}));
+  vec4 t = texture(uCap, (cell + vec2(cx / colW, v)) / vec2(${COLS}., ${ROWS}.));
+  // the thin line under the caption: a bright run moves along it while this card's video plays
+  if (v > .955 && v < .99 && idx == uVidItem && uHasVid > .5) {
+    float p = cx / colW, h = fract(uVidProg);
+    float seg = step(abs(p - h * 1.2 + .1), .09);
+    t = max(t, vec4(vec3(.95), .95) * seg);
+  }
+  return t * mx;   // caption atlas is premultiplied white text
+}
+vec4 grid(vec2 f, vec2 res){
+  float hz = res.y * .5, cz = uG2.w;
+  float Y = f.y - cz, X = f.x - res.x * .5;
+  float Yn = Y / hz;
+  float A = .58, WB = 1. - A, t = clamp((abs(Yn) - A) / WB, 0., 1.);
+  float b = smoothstep(A, 1., abs(Yn));
+  float yc = Y + sign(Y) * 7. * hz * WB * (t*t*t - .5*t*t*t*t);   // content packs together as it rolls away
+  float xc = X / (1. + .05 * b);
+  float y = yc + cz - uG2.y + uG2.z;
+  float ca = 5. * b;
+  vec4 cg = gridAt(xc, y, 1.2), cr = gridAt(xc, y - ca, 1.2), cbb = gridAt(xc, y + ca, 1.2);
+  vec4 col = vec4(cr.r, cg.g, cbb.b, max(cg.a, max(cr.a, cbb.a)));
+  float gone = smoothstep(-.7, -.83, Yn) + smoothstep(.86, .98, Yn);   // rolled rows vanish before they reach the tabs (and the bottom edge)
+  return col * (1. - .55 * b) * (1. - clamp(gone, 0., 1.));
+}
+
+void main(){
+  vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;
+  vec2 res = uRes / uDpr;
+  o = (uMode < .5 ? wall(f, res) : grid(f, res)) * uAlpha;
 }`;
 function compile() {
   const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(x)); return null; } return x; };
@@ -297,7 +358,8 @@ function compile() {
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  ['uAtlas', 'uRes', 'uCard', 'uScroll', 'uZoom', 'uFade', 'uOthers', 'uHide', 'uN', 'uBendOn', 'uDpr', 'uIdx', 'uA', 'uK', 'uQ'].forEach(n => u[n] = gl.getUniformLocation(prog, n));
+  ['uAtlas', 'uCap', 'uVid', 'uRes', 'uCard', 'uScroll', 'uZoom', 'uFade', 'uOthers', 'uHide', 'uN', 'uBendOn', 'uDpr', 'uIdx', 'uA', 'uK', 'uQ',
+   'uMode', 'uAlpha', 'uHasVid', 'uVidProg', 'uVidItem', 'uGHide', 'uG', 'uG2'].forEach(n => u[n] = gl.getUniformLocation(prog, n));
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   return true;
 }
@@ -307,127 +369,227 @@ function size() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   CW = phone() ? W * 0.68 : W * 0.271; CH = CW / 1.6; GAP = phone() ? W * 0.05 : W * 0.0156; PITCH = CW + GAP;
   BEND = phone() ? { a: 0.66, k: 1.05, q: 2.2 } : { a: 0.82, k: 0.68, q: 1.35 };
+  // grid, from the reference: two columns a third of the screen wide, 32px apart; caption band and row pitch scale with the column
+  const cols = phone() ? 1 : 2, colW = phone() ? W * 0.86 : W * 0.3328;
+  G = { cols, colW, gap: phone() ? 0 : W * 0.0167, capH: colW * 0.117, pitch: colW * (phone() ? 0.86 : 0.825), top: phone() ? H * 0.3 : H * 0.285, cz: H * 0.56, hz: H * 0.5 };
   if (gl) gl.viewport(0, 0, cv.width, cv.height);
   scroll = target = Math.round(target / (PITCH || 1)) * PITCH;
+  gTarget = gScroll = Math.min(gScroll, gMax());
 }
+const gRows = () => Math.ceil(list.length / G.cols);
+const gMax = () => Math.max(0, G.top + gRows() * G.pitch - H * 0.78);
 function loadAtlas() {
   const atlas = document.createElement('canvas'); atlas.width = COLS * CELL_W; atlas.height = ROWS * CELL_H;
   const ax = atlas.getContext('2d');
-  return Promise.all(PROJECTS.map((p, i) => new Promise(res => {
+  // caption atlas: title, type, the little arrow and the thin line, in white on transparent
+  const cap = document.createElement('canvas'); cap.width = COLS * CELL_W; cap.height = ROWS * CAP_H;
+  const cx = cap.getContext('2d');
+  const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  const covers = Promise.all(PROJECTS.map((p, i) => new Promise(res => {
     const im = new Image(); im.onload = () => {
-      const cx = (i % COLS) * CELL_W, cy = Math.floor(i / COLS) * CELL_H;
+      const x0 = (i % COLS) * CELL_W, y0 = Math.floor(i / COLS) * CELL_H;
       const s = Math.max(CELL_W / im.width, CELL_H / im.height), w = im.width * s, h = im.height * s;
-      ax.save(); ax.beginPath(); ax.rect(cx, cy, CELL_W, CELL_H); ax.clip();
-      ax.drawImage(im, cx + (CELL_W - w) / 2, cy + (CELL_H - h) / 2, w, h); ax.restore(); res();
+      ax.save(); ax.beginPath(); ax.rect(x0, y0, CELL_W, CELL_H); ax.clip();
+      ax.drawImage(im, x0 + (CELL_W - w) / 2, y0 + (CELL_H - h) / 2, w, h); ax.restore(); res();
     };
     im.onerror = res; im.src = 'work/' + p.slug + '-cover.jpg';
-  }))).then(() => {
-    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.uniform1i(u.uAtlas, 0);
+  })));
+  return Promise.all([covers, fontsReady]).then(() => {
+    PROJECTS.forEach((p, i) => {
+      const x0 = (i % COLS) * CELL_W, y0 = Math.floor(i / COLS) * CAP_H;
+      cx.fillStyle = 'rgba(246,235,211,1)'; cx.font = '600 27px Manrope, system-ui, sans-serif'; cx.textBaseline = 'alphabetic';
+      cx.fillText(p.title, x0 + 2, y0 + 44);
+      cx.fillStyle = 'rgba(246,235,211,.68)'; cx.font = '500 27px Manrope, system-ui, sans-serif';
+      cx.fillText(p.type, x0 + 2, y0 + 84);
+      cx.strokeStyle = 'rgba(246,235,211,.75)'; cx.lineWidth = 2.2; cx.beginPath();          // ↘
+      cx.moveTo(x0 + CELL_W - 26, y0 + 66); cx.lineTo(x0 + CELL_W - 12, y0 + 80); cx.moveTo(x0 + CELL_W - 12, y0 + 70); cx.lineTo(x0 + CELL_W - 12, y0 + 80); cx.lineTo(x0 + CELL_W - 22, y0 + 80); cx.stroke();
+      cx.fillStyle = 'rgba(246,235,211,.26)'; cx.fillRect(x0, y0 + CAP_H - 4, CELL_W, 2);   // the thin line
+    });
+    const tex = (unit, src, mip) => {
+      const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      if (mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+      else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    tex(0, atlas, true); tex(1, cap, true);
+    vidTex = tex(2, document.createElement('canvas'), false);
+    gl.uniform1i(u.uAtlas, 0); gl.uniform1i(u.uCap, 1); gl.uniform1i(u.uVid, 2);
   });
 }
-let bendOn = 1;
+
+/* ---------- hover video: the card under the mouse plays its clip, straight into the GPU ---------- */
+let vidTex = null, vid = null, vidItem = -1, vidReady = false;
+const vids = {};
+function playVideo(pi) {
+  if (pi === vidItem) return;
+  if (vid) vid.pause();
+  vidItem = pi; vidReady = false; vid = null;
+  if (pi < 0) { kick(); return; }
+  let v = vids[pi];
+  if (!v) {
+    v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+    v.src = 'work/' + PROJECTS[pi].slug + '.mp4'; vids[pi] = v;
+  }
+  vid = v; v.currentTime = 0;
+  const go = () => { if (vid === v) { vidReady = true; kick(); } };
+  v.play().then(go, () => {});
+  if (v.readyState >= 2) go(); else v.addEventListener('loadeddata', go, { once: true });
+}
+function uploadVideo() {
+  if (!vid || !vidReady || vid.readyState < 2) return false;
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, vidTex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vid);
+  return true;
+}
+
 function draw() {
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const hasVid = uploadVideo();
   gl.uniform2f(u.uRes, cv.width, cv.height); gl.uniform1f(u.uDpr, dpr);
   gl.uniform3f(u.uCard, CW, CH, GAP);
   gl.uniform1f(u.uScroll, scroll); gl.uniform1f(u.uZoom, zoom);
   gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uOthers, others); gl.uniform1f(u.uHide, hideSlot);
-  gl.uniform1f(u.uN, list.length); gl.uniform1f(u.uBendOn, bendOn);
+  gl.uniform1f(u.uN, list.length); gl.uniform1f(u.uBendOn, 1);
   gl.uniform1f(u.uA, BEND.a); gl.uniform1f(u.uK, BEND.k); gl.uniform1f(u.uQ, BEND.q);
+  gl.uniform1i(u.uVidItem, vidItem); gl.uniform1f(u.uHasVid, hasVid ? 1 : 0);
+  gl.uniform1f(u.uVidProg, vid && vid.duration ? vid.currentTime / vid.duration : 0);
+  gl.uniform1i(u.uGHide, gHide);
+  gl.uniform4f(u.uG, G.colW, G.gap, G.pitch, G.capH); gl.uniform4f(u.uG2, G.cols, G.top, gScroll, G.cz);
   const idx = new Int32Array(16); list.forEach((v, k) => idx[k] = v); gl.uniform1iv(u.uIdx, idx);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  if (gmix < 0.999) { gl.uniform1f(u.uMode, 0); gl.uniform1f(u.uAlpha, 1 - gmix); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  if (gmix > 0.001) { gl.uniform1f(u.uMode, 1); gl.uniform1f(u.uAlpha, gmix * fade); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 }
 
-/* ---------- motion: wheel / drag / keys, snapping to a card, cards shrink a little while moving ---------- */
+/* ---------- motion: wheel / drag / keys; the wall snaps to a card and shrinks a little while moving ---------- */
 const slotNow = () => Math.round(scroll / PITCH);
 const projAt = slot => list[((slot % list.length) + list.length) % list.length];
+const isOpen = () => document.body.classList.contains('is-open');
+const inGrid = () => gmixTarget === 1;
 let shown = -1, raf = 0, dragging = false, lastT = 0;
 function loop(now) {
   raf = 0;
   const dt = Math.min(0.1, lastT ? (now - lastT) / 1000 : 1 / 60); lastT = now;
-  const kf = n => 1 - Math.pow(1 - n, dt * 60);          // frame-rate independent easing
+  const kf = n => 1 - Math.pow(1 - n, dt * 60);
   if (!dragging && now - lastWheel > 160) target = Math.round(target / PITCH) * PITCH;   // settle on the nearest card
   const prev = scroll;
   scroll += (target - scroll) * (reduce ? 1 : kf(0.085));
   if (Math.abs(target - scroll) < 0.3) scroll = target;
   const v = Math.abs(scroll - prev);
-  const zt = 1 - Math.min(0.075, v / (dt * 60) * 0.0016);
-  zoom += (zt - zoom) * kf(0.12);
+  zoom += ((1 - Math.min(0.075, v / (dt * 60) * 0.0016)) - zoom) * kf(0.12);
   fade += (fadeTarget - fade) * kf(0.14); if (Math.abs(fadeTarget - fade) < 0.004) fade = fadeTarget;
+  gmix += (gmixTarget - gmix) * (reduce ? 1 : kf(0.09)); if (Math.abs(gmixTarget - gmix) < 0.002) gmix = gmixTarget;
+  gScroll += (gTarget - gScroll) * (reduce ? 1 : kf(0.1)); if (Math.abs(gTarget - gScroll) < 0.3) gScroll = gTarget;
   draw();
   const sl = slotNow();
-  if (sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); }
-  preview.classList.toggle('is-on', hovering && v < 0.5 && Math.abs(scroll - target) < 1 && !document.body.classList.contains('is-open'));
-  if (scroll !== target || Math.abs(zoom - 1) > 0.0005 || fade !== fadeTarget || dragging || now - lastWheel < 200) raf = requestAnimationFrame(loop); else lastT = 0;
+  if (!inGrid() && sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); }
+  placeGridFrame();
+  const playing = vid && vidReady && !vid.paused;
+  if (playing || scroll !== target || Math.abs(zoom - 1) > 0.0005 || fade !== fadeTarget || gmix !== gmixTarget || gScroll !== gTarget || dragging || now - lastWheel < 200) raf = requestAnimationFrame(loop); else lastT = 0;
 }
 const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
 addEventListener('wheel', e => {
-  if (document.body.classList.contains('is-open') || document.body.classList.contains('is-grid')) return;
+  if (isOpen()) return;
   e.preventDefault();
+  if (inGrid()) {
+    gTarget = Math.max(0, Math.min(gMax(), gTarget + e.deltaY * (e.deltaMode === 1 ? 32 : 1)));
+    kick(); hoverAt(lastPX, lastPY); return;
+  }
   const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 32 : 1);
   target += Math.max(-PITCH * .9, Math.min(PITCH * .9, d * 1.1));
   lastWheel = performance.now(); kick();
 }, { passive: false });
 addEventListener('keydown', e => {
-  if (document.body.classList.contains('is-open')) { if (e.key === 'Escape') closeProject(); return; }
+  if (isOpen()) { if (e.key === 'Escape') closeProject(); return; }
+  if (inGrid()) { if (e.key === 'ArrowDown') { gTarget = Math.min(gMax(), gTarget + G.pitch); kick(); } if (e.key === 'ArrowUp') { gTarget = Math.max(0, gTarget - G.pitch); kick(); } return; }
   if (e.key === 'ArrowRight') { target = (Math.round(target / PITCH) + 1) * PITCH; kick(); }
   if (e.key === 'ArrowLeft') { target = (Math.round(target / PITCH) - 1) * PITCH; kick(); }
   if (e.key === 'Enter') openProject(projAt(slotNow()), true);
 });
-let downX = 0, downT = 0, lastX = 0;
-cv.addEventListener('pointerdown', e => { dragging = true; downX = lastX = e.clientX; downT = performance.now(); cv.setPointerCapture(e.pointerId); kick(); });
+let downX = 0, downY = 0, downT = 0, lastX = 0, lastY = 0, lastPX = -1, lastPY = -1;
+cv.addEventListener('pointerdown', e => { dragging = true; downX = lastX = e.clientX; downY = lastY = e.clientY; downT = performance.now(); cv.setPointerCapture(e.pointerId); kick(); });
 cv.addEventListener('pointermove', e => {
-  if (dragging) { target -= (e.clientX - lastX) * 1.15; lastX = e.clientX; lastWheel = performance.now(); kick(); }
-  hoverCheck(e);
+  lastPX = e.clientX; lastPY = e.clientY;
+  if (dragging) {
+    if (inGrid()) gTarget = Math.max(0, Math.min(gMax(), gTarget - (e.clientY - lastY)));
+    else target -= (e.clientX - lastX) * 1.15;
+    lastX = e.clientX; lastY = e.clientY; lastWheel = performance.now(); kick();
+  }
+  hoverAt(e.clientX, e.clientY);
 });
 cv.addEventListener('pointerup', e => {
   dragging = false; lastWheel = performance.now() - 120; kick();
-  if (Math.abs(e.clientX - downX) < 6 && performance.now() - downT < 400) clickAt(e.clientX, e.clientY);
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && performance.now() - downT < 450) clickAt(e.clientX, e.clientY);
 });
-cv.addEventListener('pointerleave', () => { hovering = false; });
-// screen x -> which slot is there (inverse of the wall shape)
+cv.addEventListener('pointerleave', () => { lastPX = lastPY = -1; hoverAt(-1, -1); });
+
+// screen point -> which wall slot is there (inverse of the wall shape)
 function slotAtX(x) {
   const half = W / 2, X = (x - half) / half, WB = 1 - BEND.a, t = Math.min(1, Math.max(0, (Math.abs(X) - BEND.a) / WB));
   const s = (X * half + Math.sign(X) * BEND.q * half * WB * (t ** 3 - 0.5 * t ** 4)) / zoom;
   const q = s + scroll, i = Math.round(q / PITCH), lx = q - i * PITCH;
   return Math.abs(lx) <= CW / 2 ? i : null;
 }
+// screen point -> which grid cell (same mapping as the shader); returns { j, rect } with the flat card rectangle
+function gridAt(x, y) {
+  const X = x - W / 2, Y = y - G.cz, Yn = Y / G.hz, A = 0.58, WB = 0.42, t = Math.min(1, Math.max(0, (Math.abs(Yn) - A) / WB));
+  const b = t * t * (3 - 2 * t);
+  const yc = Y + Math.sign(Y) * 7 * G.hz * WB * (t ** 3 - 0.5 * t ** 4), xc = X / (1 + 0.05 * b);
+  const yy = yc + G.cz - G.top + gScroll;
+  const totalW = G.cols * G.colW + (G.cols - 1) * G.gap, lx = xc + totalW / 2;
+  const c = Math.floor(lx / (G.colW + G.gap)), cxx = lx - c * (G.colW + G.gap), r = Math.floor(yy / G.pitch), ly = yy - r * G.pitch;
+  const imgH = G.colW / 1.6;
+  if (c < 0 || c >= G.cols || r < 0 || cxx > G.colW || ly > imgH + G.capH || b > 0.6) return null;
+  const j = r * G.cols + c; if (j >= list.length) return null;
+  return { j, rect: gridRect(j) };
+}
+function gridRect(j) {
+  const r = Math.floor(j / G.cols), c = j % G.cols, totalW = G.cols * G.colW + (G.cols - 1) * G.gap;
+  return { left: W / 2 - totalW / 2 + c * (G.colW + G.gap), top: G.top - gScroll + r * G.pitch, width: G.colW, height: G.colW / 1.6 };
+}
 function clickAt(x, y) {
+  if (inGrid()) { const h = gridAt(x, y); if (h) openProject(list[h.j], true, h.rect, h.j); return; }
   if (Math.abs(y - H / 2) > CH * 0.75) return;
   const i = slotAtX(x); if (i === null) return;
   if (i === Math.round(target / PITCH) && Math.abs(scroll - target) < PITCH * 0.2) { scroll = target; draw(); openProject(projAt(i), true); }
   else { target = i * PITCH; kick(); }
 }
-let hovering = false;
-function hoverCheck(e) {
-  const inFrame = Math.abs(e.clientX - W / 2) < CW / 2 && Math.abs(e.clientY - H / 2) < CH / 2;
-  hovering = inFrame;
-  const onCard = Math.abs(e.clientY - H / 2) < CH * 0.6 && slotAtX(e.clientX) !== null;
-  cv.classList.toggle('is-hot', onCard);
-  if (!document.documentElement.classList.contains('has-cur')) cv.style.cursor = onCard ? 'pointer' : 'grab';
-  kick();
+let gHover = -1;
+function hoverAt(x, y) {
+  if (isOpen() || x < 0) { setHot(false); gHover = -1; if (!isOpen()) playVideo(-1); placeGridFrame(); return; }
+  if (inGrid()) {
+    const h = gridAt(x, y);
+    gHover = h ? h.j : -1; setHot(!!h);
+    playVideo(h ? list[h.j] : -1); placeGridFrame(); return;
+  }
+  const onBand = Math.abs(y - H / 2) < CH * 0.6, i = onBand ? slotAtX(x) : null;
+  setHot(i !== null);
+  playVideo(i !== null && !dragging ? projAt(i) : -1);
+}
+function setHot(on) {
+  cv.classList.toggle('is-hot', on);
+  if (!document.documentElement.classList.contains('has-cur')) cv.style.cursor = on ? 'pointer' : (inGrid() ? 'default' : 'grab');
+}
+// the "+" frame around the hovered grid card
+const gframe = $('.gframe');
+function placeGridFrame() {
+  if (!inGrid() || gHover < 0 || isOpen()) { gframe.classList.remove('is-on'); return; }
+  const r = gridRect(gHover);
+  if (r.top < G.cz - G.hz * 0.64 || r.top + r.height > G.cz + G.hz * 0.9) { gframe.classList.remove('is-on'); return; }
+  Object.assign(gframe.style, { left: (r.left - 12) + 'px', top: (r.top - 12) + 'px', width: (r.width + 24) + 'px', height: (r.height + 24) + 'px' });
+  gframe.classList.add('is-on');
 }
 
-/* ---------- caption + centre preview ---------- */
-const capB = $('.caption b'), capS = $('.caption span'), preview = $('.preview');
-let previewTimer = 0, previewFor = -1;
+/* ---------- caption under the wall ---------- */
+const capB = $('.caption b'), capS = $('.caption span');
 function setCaption(pi) {
   const p = PROJECTS[pi];
   capB.textContent = p.title; capS.textContent = p.type;
   inkIn(capB, 0, 650); inkIn(capS, 90, 650);
-  if (previewFor !== pi) {
-    previewFor = pi; clearInterval(previewTimer);
-    preview.innerHTML = [2, 3, 1].map(n => '<img alt="" src="work/' + p.slug + '-' + n + '.jpg">').join('');
-    const imgs = [...preview.children]; let k = 0; imgs[0].classList.add('is-on');
-    previewTimer = setInterval(() => { imgs[k].classList.remove('is-on'); k = (k + 1) % imgs.length; imgs[k].classList.add('is-on'); }, 1600);
-  }
 }
 
 /* ---------- filters + views ---------- */
@@ -438,31 +600,35 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
   fadeTarget = 0; kick();
   setTimeout(() => {
     list = PROJECTS.map((p, i) => i).filter(i => f === 'all' || PROJECTS[i].cat === f);
-    scroll = target = 0; shown = -1; fadeTarget = 1; kick();
-    buildGrid();
+    scroll = target = 0; gScroll = gTarget = 0; shown = -1; fadeTarget = 1; kick();
+    buildFallback();
   }, 380);
 }));
 document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('.views button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  document.body.classList.toggle('is-grid', b.dataset.v === 'grid');
+  const g = b.dataset.v === 'grid';
+  gmixTarget = g ? 1 : 0; gTarget = gScroll = 0; gHover = -1;
+  document.body.classList.toggle('is-grid', g);
+  playVideo(-1); kick();
 }));
-const grid = $('.grid');
-function buildGrid() {
-  grid.innerHTML = list.map(i => { const p = PROJECTS[i]; return '<a href="#' + p.slug + '" data-i="' + i + '"><img alt="" src="work/' + p.slug + '-cover.jpg"><b>' + p.title + '</b><span>' + p.type + '</span></a>'; }).join('');
+const fallback = $('.grid');
+function buildFallback() {
+  fallback.innerHTML = list.map(i => { const p = PROJECTS[i]; return '<a href="#' + p.slug + '" data-i="' + i + '"><img alt="" src="work/' + p.slug + '-cover.jpg"><b>' + p.title + '</b><span>' + p.type + '</span></a>'; }).join('');
 }
-grid.addEventListener('click', e => {
+fallback.addEventListener('click', e => {
   const a = e.target.closest('a'); if (!a) return; e.preventDefault();
-  const i = +a.dataset.i, img = a.querySelector('img');
-  openProject(i, true, img.getBoundingClientRect());
+  openProject(+a.dataset.i, true, a.querySelector('img').getBoundingClientRect());
 });
 
 /* ---------- project view: the card grows into the left column, the paper panel slides in ---------- */
 const media = $('.media'), panel = $('.panel');
-let openIdx = -1, busy = false;
+let openIdx = -1, busy = false, openedFromGrid = -1;
 function fill(pi) {
   const p = PROJECTS[pi];
-  media.innerHTML = [1, 2, 3].map(n => '<img alt="' + p.title + ' — image ' + n + ' (sample)" src="work/' + p.slug + '-' + n + '.jpg">').join('');
-  panel.querySelector('.panel-media').innerHTML = media.innerHTML;
+  const imgs = [1, 2, 3].map(n => '<img alt="' + p.title + ' — image ' + n + ' (sample)" src="work/' + p.slug + '-' + n + '.jpg">');
+  imgs.splice(1, 0, '<video src="work/' + p.slug + '.mp4" muted loop playsinline autoplay aria-label="' + p.title + ' — film (sample)"></video>');
+  media.innerHTML = imgs.join('');
+  panel.querySelector('.panel-media').innerHTML = imgs.join('');
   panel.querySelector('.count').textContent = String(pi + 1).padStart(2, '0') + ' / ' + String(PROJECTS.length).padStart(2, '0');
   panel.querySelector('h1').textContent = p.title;
   panel.querySelector('h2 .m').textContent = p.sub1;
@@ -484,21 +650,23 @@ function flyTo(img, from, to, dur, done) {
   };
   requestAnimationFrame(step);
 }
-function openProject(pi, animate, fromRect) {
+function openProject(pi, animate, fromRect, gridJ) {
   if (busy || openIdx === pi) return; busy = true; openIdx = pi;
+  playVideo(-1);
   fill(pi);
   history.replaceState(null, '', '#' + PROJECTS[pi].slug);
   document.body.classList.add('is-open'); media.classList.remove('is-shown'); media.scrollTop = 0; panel.scrollTop = 0;
-  preview.classList.remove('is-on');
+  gframe.classList.remove('is-on');
   ['h1', 'h2', '.lead', '.facts'].forEach(s => panel.querySelector(s).classList.add('pre'));
   const reveal = () => ['h1', 'h2', '.lead', '.facts'].forEach((s, k) => inkIn(panel.querySelector(s), 120 * k, 850));
   if (phone()) { setTimeout(reveal, 500); others = 0; kick(); busy = false; return; }
   const first = media.querySelector('img');
   const mw = innerWidth * 0.666667 - 49, to = { left: 25, top: 88, width: mw, height: mw / 1.6 };
   const from = fromRect || frameRect();
-  hideSlot = fromRect ? 1e9 : slotNow();
+  openedFromGrid = gridJ !== undefined ? gridJ : -1;
+  if (openedFromGrid >= 0) gHide = openedFromGrid; else if (!fromRect) hideSlot = slotNow();
   animOthers(0, 600);
-  flyTo(first.src, from, animate ? to : to, animate ? 1100 : 1, () => { media.classList.add('is-shown'); busy = false; });
+  flyTo(first.src, from, to, animate ? 1100 : 1, () => { media.classList.add('is-shown'); busy = false; });
   setTimeout(reveal, 520);
 }
 function closeProject() {
@@ -506,14 +674,24 @@ function closeProject() {
   const pi = openIdx; openIdx = -1;
   history.replaceState(null, '', location.pathname);
   document.title = 'Portfolio — Adhithyan Sivakumar';
-  if (phone()) { document.body.classList.remove('is-open'); others = 1; hideSlot = 1e9; kick(); busy = false; return; }
+  media.querySelectorAll('video').forEach(v => v.pause());
+  if (phone()) { document.body.classList.remove('is-open'); others = 1; hideSlot = 1e9; gHide = -1; kick(); busy = false; return; }
   const first = media.querySelector('img'), r = first.getBoundingClientRect();
   media.classList.remove('is-shown');
-  // bring the project to the centre of the wall if it isn't there
-  if (projAt(slotNow()) !== pi) { const k = list.indexOf(pi); if (k >= 0) { const base = Math.round(scroll / PITCH); const cur = ((base % list.length) + list.length) % list.length; target = scroll = (base + (k - cur)) * PITCH; shown = -1; } }
-  hideSlot = slotNow(); kick();
+  let to;
+  if (inGrid()) {
+    let j = list.indexOf(pi); if (j < 0) j = 0;
+    const rr = gridRect(j);
+    if (rr.top < G.top - 10 || rr.top + rr.height > H * 0.9) { gTarget = gScroll = Math.max(0, Math.min(gMax(), gScroll + rr.top - G.top)); }
+    gHide = j; to = gridRect(j);
+  } else {
+    // bring the project to the centre of the wall if it isn't there
+    if (projAt(slotNow()) !== pi) { const k = list.indexOf(pi); if (k >= 0) { const base = Math.round(scroll / PITCH); const cur = ((base % list.length) + list.length) % list.length; target = scroll = (base + (k - cur)) * PITCH; shown = -1; } }
+    hideSlot = slotNow(); to = frameRect();
+  }
+  kick();
   document.body.classList.remove('is-open');
-  flyTo(first.src, { left: r.left, top: r.top, width: r.width, height: r.height }, frameRect(), 1000, () => { hideSlot = 1e9; kick(); busy = false; });
+  flyTo(first.src, { left: r.left, top: r.top, width: r.width, height: r.height }, to, 1000, () => { hideSlot = 1e9; gHide = -1; kick(); busy = false; });
   setTimeout(() => animOthers(1, 700), 250);
 }
 function animOthers(to, dur) {
@@ -525,11 +703,11 @@ $('.back').addEventListener('click', e => { e.preventDefault(); closeProject(); 
 
 /* ---------- start ---------- */
 if (!gl || !compile()) {
-  document.body.classList.add('is-grid');                  // no WebGL2: the grid view still shows everything
+  document.body.classList.add('is-grid', 'no-gl');           // no WebGL2: a plain grid still shows everything
   document.querySelector('.views').style.display = 'none';
-  buildGrid();
+  buildFallback();
 } else {
-  size(); buildGrid();
+  size(); buildFallback();
   loadAtlas().then(() => {
     cv.classList.add('is-ready'); draw(); shown = -1; kick();
     const slug = location.hash.slice(1), pi = PROJECTS.findIndex(p => p.slug === slug);

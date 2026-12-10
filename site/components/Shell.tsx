@@ -109,6 +109,41 @@ export default function Shell() {
       else requestAnimationFrame(() => requestAnimationFrame(retire))
     }
 
+    // the landing: scale from ~2x to 1, blur and colour fringes fall away (an SVG filter on the frame)
+    function caFilter() {
+      if (document.getElementById('pt-ca')) return
+      const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg')
+      svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute'
+      svg.innerHTML = `<filter id="pt-ca" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feColorMatrix in="SourceGraphic" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+        <feOffset id="pt-ca-r" in="r" dx="0" dy="0" result="ro"/>
+        <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>
+        <feOffset id="pt-ca-g" in="g" dx="0" dy="0" result="go"/>
+        <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>
+        <feOffset id="pt-ca-b" in="b" dx="0" dy="0" result="bo"/>
+        <feComposite in="ro" in2="go" operator="arithmetic" k2="1" k3="1" result="rg"/>
+        <feComposite in="rg" in2="bo" operator="arithmetic" k2="1" k3="1"/>
+      </filter>`
+      document.body.appendChild(svg)
+    }
+    function land(el: HTMLIFrameElement, delay: number) {
+      caFilter()
+      const R = document.getElementById('pt-ca-r'), G = document.getElementById('pt-ca-g'), B = document.getElementById('pt-ca-b')
+      const off = (n: Element | null, d: number) => { n?.setAttribute('dx', String(d)); n?.setAttribute('dy', String(d * .55)) }
+      const D = 820, t0 = performance.now() + delay
+      const step = (now: number) => {
+        const t = Math.max(0, now - t0), p = Math.min(1, t / D), e = 1 - Math.pow(1 - p, 4), q = 1 - e
+        const ca = 20 * q * Math.min(1, t / 120)
+        off(R, ca); off(G, -ca * .35); off(B, -ca)
+        el.style.transform = `scale(${1 + 1.1 * q})`
+        el.style.opacity = String(Math.min(1, t / 140))
+        el.style.filter = p < 1 ? `${ca > .4 ? 'url(#pt-ca) ' : ''}blur(${(14 * Math.pow(q, 1.5)).toFixed(2)}px) saturate(${1 + .3 * q})` : ''
+        if (p < 1) requestAnimationFrame(step); else { el.style.transform = ''; el.style.opacity = '1' }
+      }
+      el.style.opacity = '0'
+      requestAnimationFrame(step)
+    }
+
     // any other change of screen: the old one flies toward you, the new one lands from close up
     async function fly(k: Key, hash = '') {
       if (k === active) return
@@ -120,11 +155,14 @@ export default function Shell() {
       w?.__shellWake?.()
       if (hash && w) try { w.location.replace(w.location.pathname + w.location.search + hash) } catch {}
       if (reduce) return show(k, { hash })
-      const o = frames[active]
-      o?.el.animate([{ transform: 'none', filter: 'none', opacity: 1 }, { transform: 'scale(1.45)', filter: 'blur(18px) saturate(1.25)', opacity: 0 }],
+      const o = frames[active], fromHome = active === 'home'
+      // reference: the old screen leans in a touch and is gone in a blink; the new one lands from very close,
+      // out of focus and split into red / yellow fringes, and settles in under a second
+      if (fromHome) o?.el.animate([{ transform: 'none' }, { transform: 'scale(1.08)' }],   // stays under the new one as it fades in
+        { duration: 420, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' })
+      else o?.el.animate([{ transform: 'none', filter: 'none', opacity: 1 }, { transform: 'scale(1.45)', filter: 'blur(18px) saturate(1.25)', opacity: 0 }],
         { duration: 550, easing: 'cubic-bezier(.55,0,.75,.25)', fill: 'forwards' })
-      f.el.animate([{ transform: 'scale(1.32)', filter: 'blur(16px) saturate(1.3)', opacity: 0 }, { transform: 'none', filter: 'none', opacity: 1 }],
-        { duration: 850, delay: 100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' })
+      land(f.el, fromHome ? 130 : 100)
       show(k, { hash, holdOld: 960 })
     }
 

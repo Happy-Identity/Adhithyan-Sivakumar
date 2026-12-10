@@ -801,11 +801,11 @@ body:not(.about) { padding-top: 0; }
   .words .w3 { flex-basis: 100%; text-align: right; }
 }
 </style>
-<link rel="stylesheet" href="transitions.css?v=mxhtt0ou">
-<script src="transitions.js?v=mxhtt0ou"></script>
-<script src="vendor/gsap.min.js?v=mxhtt0ou"></script>
-<script src="vendor/three.min.js?v=mxhtt0ou"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhtt0ou">
+<link rel="stylesheet" href="transitions.css?v=mxhu1xmv">
+<script src="transitions.js?v=mxhu1xmv"></script>
+<script src="vendor/gsap.min.js?v=mxhu1xmv"></script>
+<script src="vendor/three.min.js?v=mxhu1xmv"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhu1xmv">
 </head>
 <body class="home intro">
 <header class="topbar">
@@ -972,17 +972,15 @@ void main(){
   float bloom = sin(3.1416 * clamp(uColor * 1.15, 0., 1.)) * .55;
   cc += pow(max(dot(bl, vec3(.299, .587, .114)) - .35, 0.), 1.5) * vec3(1., .86, .64) * bloom;   // the window light blooms
   col = mix(col, cc, smoothstep(0., .18, uColor));
-  if (uMaskOn > .5) {   // the ink brush (phone video): a dark navy stroke, fresh parts full of light-blue specks, torn edges
-    vec2 css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * (uRes.x > 0. ? 1. : 1.);
-    vec2 mu = gl_FragCoord.xy / uRes; mu.y = 1. - mu.y;
-    float f = texture(uMask, mu).r * 2.;
-    float nz = h(floor(gl_FragCoord.xy / (uCell * 1.5))) - .5;
-    float a = step(.32 + nz * .34, f);
-    float fresh = smoothstep(.85, 1.45, f);
-    float sp = step(.62 - l * .35, h(floor(gl_FragCoord.xy / 1.6) + floor(uT * 30.)));
-    vec3 navy = vec3(.09, .17, .27), speck = vec3(.55, .74, .95);
-    vec3 ink = mix(navy, speck, sp * fresh * .85);
-    col = mix(col, ink, a * .94);
+  if (uMaskOn > .5) {   // the hover (reference desktop video): a flat slate-grey gooey stroke trailing the cursor,
+    vec2 mu = gl_FragCoord.xy / uRes; mu.y = 1. - mu.y;   // eaten away from its edges and its tail
+    float f = texture(uMask, mu).r;
+    vec2 cp = gl_FragCoord.xy / (uCell * 3.);
+    vec2 ci = floor(cp), cf = fract(cp); cf = cf * cf * (3. - 2. * cf);
+    float wob = mix(mix(h(ci), h(ci + vec2(1, 0)), cf.x), mix(h(ci + vec2(0, 1)), h(ci + vec2(1)), cf.x), cf.y) - .5;
+    float a = smoothstep(.16, .2, f + wob * .07);
+    vec3 slate = vec3(.17, .18, .2) + (h(floor(gl_FragCoord.xy / 1.5)) - .5) * .025;
+    col = mix(col, slate, a * .93);
   }
   o = vec4(col, 1.);
 }` }));
@@ -1051,48 +1049,53 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
   addEventListener('wheel', e => { if (e.deltaY > 25) toPortfolio(); }, { passive: true });
   let ty = null; addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
   addEventListener('touchmove', e => { if (ty != null && ty - e.touches[0].clientY > 60) { ty = null; toPortfolio(); } }, { passive: true });
-  // ---------- the ink brush, after the intro (mouse devices) ----------
-  let mask = null, MW = 0, MH = 0, field = null, brushLast = null, brushLive = false;
+  // ---------- the hover, after the intro (mouse devices) ----------
+  // reference: a soft round brush follows a little behind the cursor and leaves a flat dark stroke,
+  // which shrinks away from its edges and its oldest end over about a second and a half
+  let mask = null, MW = 0, MH = 0, field = null, brushLive = false, tip = null, aim = null;
   const CELL = 4;
   function brushSize() {
     MW = Math.ceil(innerWidth / CELL); MH = Math.ceil(innerHeight / CELL);
     field = new Float32Array(MW * MH);
-    const data = new Uint8Array(MW * MH);
     if (mask) mask.dispose();
-    mask = new THREE.DataTexture(data, MW, MH, THREE.RedFormat, THREE.UnsignedByteType);
+    mask = new THREE.DataTexture(new Uint8Array(MW * MH), MW, MH, THREE.RedFormat, THREE.UnsignedByteType);
     mask.minFilter = mask.magFilter = THREE.LinearFilter; mask.flipY = false; mask.needsUpdate = true;
     U.uMask.value = mask; U.uCell.value = CELL * (renderer.getPixelRatio() || 1);
   }
-  function splat(x, y, amt) {
-    const R = 46, r2 = R * R / 2, cx = x / CELL, cy = y / CELL, rc = R * 1.5 / CELL;
+  function splat(x, y) {
+    const R = Math.max(34, innerWidth * .029), cx = x / CELL, cy = y / CELL, rc = R / CELL;
     for (let gy = Math.max(0, cy - rc | 0); gy <= Math.min(MH - 1, cy + rc | 0); gy++)
       for (let gx = Math.max(0, cx - rc | 0); gx <= Math.min(MW - 1, cx + rc | 0); gx++) {
-        const dx = (gx + .5 - cx) * CELL, dy = (gy + .5 - cy) * CELL, i = gy * MW + gx;
-        field[i] = Math.min(1.9, field[i] + Math.exp(-(dx * dx + dy * dy) / r2) * amt);
+        const dx = (gx + .5 - cx) * CELL, dy = (gy + .5 - cy) * CELL, d = Math.sqrt(dx * dx + dy * dy) / R, i = gy * MW + gx;
+        if (d < 1) { const v = .3 + .7 * Math.sqrt(1 - d * d); if (v > field[i]) field[i] = v; }   // a round dab with a firm middle
       }
     brushLive = true;
   }
   if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduce) {
     brushSize(); addEventListener('resize', brushSize);
     addEventListener('pointermove', e => {
-      if (document.body.classList.contains('intro')) { brushLast = null; return; }
-      const x = e.clientX, y = e.clientY;
-      if (brushLast) { const d = Math.hypot(x - brushLast.x, y - brushLast.y), n = Math.min(60, Math.ceil(d / 5)); for (let i = 1; i <= n; i++) splat(brushLast.x + (x - brushLast.x) * i / n, brushLast.y + (y - brushLast.y) * i / n, .2); }
-      else splat(x, y, .5);
-      brushLast = { x, y };
+      if (document.body.classList.contains('intro')) { aim = tip = null; return; }
+      aim = { x: e.clientX, y: e.clientY }; if (!tip) tip = { ...aim };
+      brushLive = true;
     }, { passive: true });
-    document.addEventListener('pointerleave', () => { brushLast = null; });
-    let lastT = 0;
+    document.addEventListener('pointerleave', () => { aim = null; });
     gsap.ticker.add((t, dms) => {
       if (!brushLive) return;
-      const dt = Math.min(.05, (dms || 16) / 1000), k = Math.pow(.14, dt / 3.4);   // holds, then fades over ~3 s as a dark shadow
-      let any = false; const d = mask.image.data;
+      const dt = Math.min(.05, (dms || 16) / 1000);
+      if (aim && tip) {   // the brush tip trails the cursor
+        const k = 1 - Math.pow(.0009, dt), nx = tip.x + (aim.x - tip.x) * k, ny = tip.y + (aim.y - tip.y) * k;
+        const d = Math.hypot(nx - tip.x, ny - tip.y);
+        if (d > .6) { const n = Math.min(40, Math.ceil(d / 6)); for (let i = 1; i <= n; i++) splat(tip.x + (nx - tip.x) * i / n, tip.y + (ny - tip.y) * i / n); }
+        tip.x = nx; tip.y = ny;
+      }
+      let any = !!aim; const md = mask.image.data, fall = dt * .5;
       for (let i = 0; i < field.length; i++) {
         let f = field[i];
-        if (f > 0) { f = f > 1.5 ? f - dt * .35 : f * k; if (f < .01) f = 0; field[i] = f; if (f) any = true; }
-        d[i] = Math.min(255, f * 127.5);
+        if (f > 0) { f -= fall; if (f < 0) f = 0; field[i] = f; any = true; }
+        md[i] = f * 255;
       }
-      mask.needsUpdate = true; U.uMaskOn.value = any ? 1 : 0; brushLive = any;
+      mask.needsUpdate = true; U.uMaskOn.value = 1; brushLive = any;
+      if (!any) { U.uMaskOn.value = 0; tip = null; }
     });
   }
   function finish() {
@@ -1121,7 +1124,7 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
   }
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxhtt0ou"></script>
-<script src="smooth.js?v=mxhtt0ou"></script>
+<script src="vendor/lenis.min.js?v=mxhu1xmv"></script>
+<script src="smooth.js?v=mxhu1xmv"></script>
 </body>
 </html>

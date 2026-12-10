@@ -100,7 +100,7 @@ export default function Shell() {
           // About <-> Contacts: keep the screen we left and reset it, so the move back is ready at once
           const pair = (from === 'about' && k === 'index') || (from === 'index' && k === 'about')
           const hp = (from === 'home' && k === 'portfolio') || (from === 'portfolio' && k === 'home')
-          if (pair && ow?.__ptReset) { ow.__ptReset(); o.mode = 'embed'; o.dirty = false } else if (hp) o.dirty = false; else o.dirty = true
+          if (pair && ow?.__ptReset) { ow.__ptReset(); o.mode = 'embed'; o.dirty = false } else if (hp) { ow?.__ptLeft?.(); o.dirty = false } else o.dirty = true
         }
         place(t.el, true, 2); t.el.getAnimations().forEach(a => a.cancel())
         busy = false

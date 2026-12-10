@@ -157,6 +157,7 @@
 
   // run the leaving animation, then change page (or, inside the app, hand over to the next screen)
   let leaving = false;
+  window.__ptLeft = () => { leaving = false; };   // Home and Portfolio stay alive between moves: ready to leave again
   /* Inside the app the About and Contacts screens are kept (never reloaded), so they are ready the instant you
      click back. After you leave one, put it back in the state the next move starts from. */
   window.__ptReset = () => {

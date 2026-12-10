@@ -991,8 +991,11 @@ void main(){
     float tear = mix(mix(h(cj), h(cj + vec2(1, 0)), cg.x), mix(h(cj + vec2(0, 1)), h(cj + vec2(1)), cg.x), cg.y) - .5;
     float a = step(.45, f + wob * .3 + tear * .5 * (1. - f)) * step(.1, f);
     float person = smoothstep(.35, .65, pm + wob * .15);
-    float sp = step(.66 - l * .5, h(floor(gl_FragCoord.xy / max(1., uCell / 4.))));
-    vec3 stat = mix(vec3(.24, .245, .255), vec3(.57, .59, .61), sp);
+    // the person shows through as a dot picture (reference 23-29): dots are dense where he is lit, sparse in shadow,
+    // so the face, eyes and hands stay readable inside the stroke
+    float ln = clamp((dot(c, vec3(.299, .587, .114)) - .07) / .3, 0., 1.);
+    float sp = step(1. - (.04 + .86 * pow(ln, 1.1)), h(floor(gl_FragCoord.xy / max(1., uCell / 4. * 1.4))));
+    vec3 stat = mix(vec3(.15, .155, .165), vec3(.64, .66, .68), sp);
     vec3 charcoal = vec3(.15, .155, .165);
     col = mix(col, mix(charcoal, stat, person), a * .97);
   }

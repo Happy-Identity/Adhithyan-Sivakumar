@@ -36,7 +36,7 @@ export default function Shell() {
     // the other half of the About <-> Contacts pair waits in the state the morph needs; the rest wait normally
     const want = (k: Key): Mode => (active === 'about' && k === 'index') || (active === 'index' && k === 'about') ? 'embed' : 'normal'
     const url = (k: Key, mode: Mode, hidden: boolean, hash = '') =>
-      `${BASE}/p/${k}.html?shell=1${mode === 'embed' ? '&embed=1' : ''}${hidden ? '&hidden=1' : ''}&n=${++n}${hash}`
+      `${BASE}/p/${k}.html?v=${process.env.NEXT_PUBLIC_BUILD || ''}&shell=1${mode === 'embed' ? '&embed=1' : ''}${hidden ? '&hidden=1' : ''}&n=${++n}${hash}`
     const place = (el: HTMLIFrameElement, on: boolean, z = on ? 2 : 1) => {
       el.style.zIndex = String(z); el.style.opacity = on ? '1' : '0'
       el.style.pointerEvents = on ? 'auto' : 'none'; el.setAttribute('aria-hidden', on ? 'false' : 'true')

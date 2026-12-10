@@ -1377,7 +1377,7 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   tilt.style.transformOrigin = '0 0';
   const ease = t => 1 - Math.pow(1 - t, 4);   // GSAP power4.out: a quick start and a long soft settle, as in the reference
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = (phone ? 1100 : 1250) * (window.__ptSlow || 1), t0 = performance.now();
+  const dur = (phone ? 1100 : 1500) * (window.__ptSlow || 1), t0 = performance.now();
   let viaG = false;
   window.__lenis && window.__lenis.stop();
   const step = now => {
@@ -1388,22 +1388,27 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
       U.uSplit.value = sp;
       return phoneStep(now, p, tt);
     }
-    /* About -> Contacts (Contacts -> About plays the same thing backwards):
-       1. the black-and-white side spreads over the whole picture (the colour goes),
-       2. the picture shrinks, around the eyes, to the size of the Contacts rectangle,
-       3. the rectangle moves to its place on Contacts. Each part eases in and out, so the hand-overs are seamless. */
+    /* About -> Contacts (Contacts -> About plays exactly the same thing backwards):
+       1. the black-and-white side spreads over the whole picture,
+       2. the picture slides so the face sits in the centre of the screen,
+       3. it is cropped down to the rectangle, staying in the centre,
+       4. the rectangle moves to its place on Contacts.
+       Each part eases in and out, so one flows into the next without a jolt. */
     const seg = (x0, x1) => Math.min(1, Math.max(0, (p - x0) / (x1 - x0)));
     const io = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;          // power2.inOut
-    const W1 = io(seg(0, 0.34)), Sh = io(seg(0.24, 0.66)), V = io(seg(0.6, 1));
+    const W1 = io(seg(0, 0.26)), Ce = io(seg(0.16, 0.46)), Cr = io(seg(0.44, 0.76)), Mv = io(seg(0.72, 1));
     const sp = lerp(split0, -12, W1);
     U.uSplit.value = sp;
-    // the eyes stay put while the picture shrinks, then travel to the strip
-    const Fc = window.__face, eu = map.cx + Fc.ex * map.sc, ev = map.cy + Fc.ey * map.sc;
-    const dX = (T0x + S0 * eu) - (T1x + S1 * eu), dY = (T0y + S0 * ev) - (T1y + S1 * ev);
-    const S = lerp(S0, S1, Sh), Tx = lerp(T0x, T1x + dX, Sh) - dX * V, Ty = lerp(T0y, T1y + dY, Sh) - dY * V;
+    const Fc = window.__face, eu = map.cx + Fc.ex * map.sc, ev = map.cy + Fc.ey * map.sc;    // the eyes, in layer coords
+    const E0x = T0x + S0 * eu, E0y = T0y + S0 * ev;                 // where the eyes are on About
+    const E2x = T1x + S1 * eu, E2y = T1y + S1 * ev;                 // where they end, in the Contacts strip
+    const Cx = vw / 2, Cy = vh / 2;                                  // the centre of the screen
+    const Ex = E0x + (Cx - E0x) * Ce + (E2x - Cx) * Mv, Ey = E0y + (Cy - E0y) * Ce + (E2y - Cy) * Mv;
+    const S = lerp(S0, S1, Cr), Tx = Ex - S * eu, Ty = Ey - S * ev;
     tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
-    const L = lerp(0, box.L + dX, Sh) - dX * V, R = lerp(vw, box.L + box.W + dX, Sh) - dX * V;
-    const T = lerp(0, box.T + dY, Sh) - dY * V, Bo = lerp(vh, box.T + box.H + dY, Sh) - dY * V;
+    // the rectangle, kept around the eyes: the full screen closes in to it
+    const L = lerp(0, Ex + (box.L - E2x), Cr), R = lerp(vw, Ex + (box.L + box.W - E2x), Cr);
+    const T = lerp(0, Ey + (box.T - E2y), Cr), Bo = lerp(vh, Ey + (box.T + box.H - E2y), Cr);
     clipTo(L, T, R, Bo, Tx, Ty, S);
     if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
   };

@@ -204,8 +204,8 @@ export default function Shell() {
         // same move in reverse: Portfolio rushes toward you, Home comes in slightly small and grows to fit.
         const fwd = from === 'home'
         const ease = (t: number) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-        const out = fwd ? { s: .92, b: 7, d: 380 } : { s: 2.1, b: 16, d: 560 }
-        const inn = fwd ? { s: 1.9, b: 14, d: 640, at: 300 } : { s: .86, b: 10, d: 720, at: 430 }
+        const out = fwd ? { s: .9, b: 7, d: 380 } : { s: 2.4, b: 14, d: 560 }
+        const inn = fwd ? { s: 2.4, b: 12, d: 680, at: 300 } : { s: .86, b: 10, d: 720, at: 430 }
         const t0 = performance.now(), oe = o?.el, ne = f.el
         const hw = (fwd ? win('home') : w) as any          // Home zooms itself from the inside: no iframe edge ever shows
         const pw = (fwd ? w : win('portfolio')) as any     // Portfolio zooms its own wall (sharp cards, bend, colour split)

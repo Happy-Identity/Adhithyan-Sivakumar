@@ -1363,9 +1363,9 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   if (!phone && !rev) { const me = split0 - 0.42 * faceW / S1; smearClip.style.webkitMaskImage = smearClip.style.maskImage = 'linear-gradient(to right, #000 0, #000 ' + (me - 40) + 'px, transparent ' + me + 'px)'; }
   cv.style.transition = 'opacity .35s ease'; cv.style.opacity = '1';   // phone keeps its dots faint behind the text; the strip needs them full
   tilt.style.transformOrigin = '0 0';
-  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const ease = t => 1 - Math.pow(1 - t, 4);   // GSAP power4.out: a quick start and a long soft settle, as in the reference
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = (rev ? (phone ? 1350 : 1150) : (phone ? 1250 : 1200)) * (window.__ptSlow || 1), t0 = performance.now();
+  const dur = (rev ? (phone ? 1200 : 1050) : (phone ? 1150 : 1000)) * (window.__ptSlow || 1), t0 = performance.now();
   const step = now => {
     const tt = window.__ptP != null ? window.__ptP : Math.min(1, (now - t0) / dur), p = rev ? 1 - tt : tt, e = ease(p);   // __ptP: test hook to hold a frame; rev plays it backwards
     if (rev && !phone) return revStep(now, tt);

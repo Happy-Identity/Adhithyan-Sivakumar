@@ -154,12 +154,12 @@
     const els = textToDissolve();
     const fw = ready && readyFor === to ? ready.contentWindow : null;
     if (here === 'about.html' && to === 'index.html' && window.__morphToContact && fw && fw.__ptArrive && scrollY < innerHeight * 0.5) {
-      els.forEach((el, i) => inkOut(el, i * 20, 380));
+      els.forEach((el, i) => inkOut(el, i * 20, 300));
       setTimeout(() => window.__morphToContact().then(ok => {
         if (!ok) return go();
         showReady(); fw.__ptArrive();                        // the strip is now exactly where Contacts has it
         setTimeout(() => settleAndGo(to, url.href), 1700);
-      }), 340);
+      }), 260);
       return;
     }
     if (here === 'index.html' && to === 'about.html' && fw && fw.__ptEnter) {
@@ -169,11 +169,11 @@
         const m = sp ? new DOMMatrixReadOnly(getComputedStyle(sp).transform) : null;
         const box = { L: r.left, T: r.top, W: r.width, H: r.height, s: m && m.a > 0 ? m.a : 1, vw: innerWidth, vh: innerHeight };
         document.documentElement.classList.add('pt-leave');
-        els.forEach((el, i) => inkOut(el, i * 30, 360));
+        els.forEach((el, i) => inkOut(el, i * 25, 300));
         setTimeout(() => {
           fw.__ptEnter(box);                                  // About (already loaded) takes the strip's place…
           nextFrames(fw, 2, () => { showReady(); setTimeout(() => settleAndGo(to, url.href), 2400); });   // …and grows from it
-        }, 400);
+        }, 300);
         return;
       }
     }

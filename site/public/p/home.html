@@ -939,26 +939,30 @@ window.HOME = {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const cam = new THREE.Camera(), scene = new THREE.Scene();
   const U = { uImg: { value: null }, uCover: { value: [1, 1, 0, 0] }, uGray: { value: playIntro ? 0 : 1 }, uColor: { value: playIntro ? 0 : 1 },
-              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 } };
+              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 } };
   const vert = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
   // the photo: dark → grainy black and white → colour bleeding in with a sideways smear
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false, vertexShader: vert,
     fragmentShader: `precision highp float;
-uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson; uniform vec2 uRes; out vec4 o;
+uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
   vec2 t = uv * uCover.xy + uCover.zw;                                   // cover the screen
   vec3 c = texture(uImg, t).rgb;
   float l = 0.;                                                          // a soft, slightly blurred black-and-white picture
-  for (int i = 0; i < 8; i++) { float a = float(i) * .785; l += dot(texture(uImg, t + vec2(cos(a), sin(a)) * .004).rgb, vec3(.299, .587, .114)); }
-  l /= 8.;
+  if (uDone < .5) { for (int i = 0; i < 8; i++) { float a = float(i) * .785; l += dot(texture(uImg, t + vec2(cos(a), sin(a)) * .004).rgb, vec3(.299, .587, .114)); } l /= 8.; }
+  else l = dot(c, vec3(.299, .587, .114));
+  float pm = uHasPerson > .5 ? texture(uPerson, t).r : 0.;
+  float lb = mix(l, clamp(pow(l, .5) * 1.1 + .12, 0., 1.), pm * .8);      // he wears black on a dark wall: lift him out of it
   float g = h(gl_FragCoord.xy + floor(uT * 24.)) - .5;
-  vec3 bw = vec3(clamp(.14 + l * .72 + g * .04, 0., 1.));            // soft and lightly grey, like the reference
+  vec3 bw = vec3(clamp(.14 + lb * .72 + g * .04, 0., 1.));            // soft and lightly grey, like the reference
   vec3 base = vec3(.118, .106, .098);                                    // the dark loading screen
   vec3 col = mix(base, bw, uGray);
   // colour arrives like a camera focusing (reference 5.5-6.6 s): dim, cool and out of focus, then warm and sharp,
   // the bright parts blooming softly on the way
+  vec3 cc = c;
+  if (uColor < .999) {
   float cb = pow(1. - uColor, 1.4);
   vec3 sb = vec3(0.); vec3 bl = vec3(0.);
   for (int i = 0; i < 12; i++) {
@@ -970,22 +974,23 @@ void main(){
   vec3 sharp = mix(sb, c, smoothstep(.55, 1., uColor));
   float lum = dot(sharp, vec3(.299, .587, .114));
   vec3 cool = vec3(lum) * vec3(.78, .86, .98);                            // bluish grey at first
-  vec3 cc = mix(cool, sharp, smoothstep(.2, .85, uColor));
-  cc *= mix(.42, 1., smoothstep(0., .75, uColor));                       // dim, then full exposure
+  cc = mix(cool, sharp, smoothstep(.2, .85, uColor));
+  cc *= mix(.85, 1., smoothstep(0., .75, uColor));                       // dim, then full exposure
   float bloom = sin(3.1416 * clamp(uColor * 1.15, 0., 1.)) * .55;
   cc += pow(max(dot(bl, vec3(.299, .587, .114)) - .35, 0.), 1.5) * vec3(1., .86, .64) * bloom;   // the window light blooms
-  col = mix(col, cc, smoothstep(0., .18, uColor));
+  }
+  col = mix(col, cc, smoothstep(0., .55, uColor));   // the grey picture melts into colour, no dip to dark
   if (uMaskOn > .5) {   // the hover (reference 23-13 video): a wide charcoal stroke with cloudy edges; where it passes
-    vec2 mu = gl_FragCoord.xy / uRes; mu.y = 1. - mu.y;   // over the person it shows grainy grey static (the dust picture);
-    float f = texture(uMask, mu).r;                       // it holds, then tears apart into horizontal scraps
+    float f = texture(uMask, gl_FragCoord.xy / uRes).r;   // over the person it shows grainy grey static (the dust picture);
+                                                          // it holds, then tears apart into horizontal scraps
     vec2 cp = gl_FragCoord.xy / (uCell * 2.5);
     vec2 ci = floor(cp), cf = fract(cp); cf = cf * cf * (3. - 2. * cf);
     float wob = mix(mix(h(ci), h(ci + vec2(1, 0)), cf.x), mix(h(ci + vec2(0, 1)), h(ci + vec2(1)), cf.x), cf.y) - .5;
     vec2 cp2 = gl_FragCoord.xy / (uCell * vec2(16., 2.2));
     vec2 cj = floor(cp2), cg = fract(cp2); cg = cg * cg * (3. - 2. * cg);
     float tear = mix(mix(h(cj), h(cj + vec2(1, 0)), cg.x), mix(h(cj + vec2(0, 1)), h(cj + vec2(1)), cg.x), cg.y) - .5;
-    float a = step(.24, f + wob * .12 + tear * .5 * (1. - f));
-    float person = uHasPerson > .5 ? smoothstep(.35, .65, texture(uPerson, t).r + wob * .15) : 0.;
+    float a = step(.45, f + wob * .3 + tear * .5 * (1. - f)) * step(.1, f);
+    float person = smoothstep(.35, .65, pm + wob * .15);
     float sp = step(.66 - l * .5, h(floor(gl_FragCoord.xy / max(1., uCell / 4.))));
     vec3 stat = mix(vec3(.24, .245, .255), vec3(.57, .59, .61), sp);
     vec3 charcoal = vec3(.15, .155, .165);
@@ -996,13 +1001,15 @@ void main(){
   scene.add(photo);
   // the dust: specks drift in from all over and settle where the picture is brightest first
   let dust = null;
+  let pmask = null;
   function makeDust(pix, w, h) {
     const n = innerWidth < 810 ? 32000 : 75000, pos = new Float32Array(n * 3), tgt = new Float32Array(n * 2), dl = new Float32Array(n);
     let k = 0, guard = 0;
     while (k < n && guard++ < n * 40) {
       const x = Math.random() * w | 0, y = Math.random() * h | 0, i = (y * w + x) * 4;
       const l = (pix[i] * .299 + pix[i + 1] * .587 + pix[i + 2] * .114) / 255;
-      if (Math.random() > Math.pow(l, 1.7) * 2.4) continue;               // brighter = denser sparkle; the dark room stays sparse
+      const pl = pmask ? pmask[i] / 255 : 0;
+      if (Math.random() > Math.pow(l, 1.7) * 2.4 + pl * .55) continue;    // brighter = denser sparkle, and he gathers too
       tgt[k * 2] = x / w; tgt[k * 2 + 1] = y / h;
       const a = Math.random() * 6.283, r = .04 + Math.random() * .16;    // each speck starts a little way off and drifts in
       pos[k * 3] = Math.cos(a) * r; pos[k * 3 + 1] = Math.sin(a) * r; pos[k * 3 + 2] = Math.random();
@@ -1039,24 +1046,28 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
     }
   }
   const draw = () => renderer.render(scene, cam);
-  img.onload = () => {
+  let busy = true, need = true;   // draw only while something moves: the intro or the brush
+  const loadPerson = () => new Promise(res => {
+    if (!H0.person) return res(null);
+    const pm = new Image();
+    pm.onload = () => { const pt = new THREE.Texture(pm); pt.colorSpace = THREE.NoColorSpace; pt.flipY = false; pt.minFilter = pt.magFilter = THREE.LinearFilter; pt.generateMipmaps = false; pt.needsUpdate = true; U.uPerson.value = pt; U.uHasPerson.value = 1; res(pm); };
+    pm.onerror = () => res(null);
+    pm.src = H0.person;
+  });
+  img.onload = () => loadPerson().then(pm => {
     const t = new THREE.Texture(img); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
     U.uImg.value = t; size();
-    if (H0.person) {   // the person cut-out, for the hover's static
-      const pm = new Image();
-      pm.onload = () => { const pt = new THREE.Texture(pm); pt.colorSpace = THREE.NoColorSpace; pt.flipY = false; pt.minFilter = pt.magFilter = THREE.LinearFilter; pt.generateMipmaps = false; pt.needsUpdate = true; U.uPerson.value = pt; U.uHasPerson.value = 1; };
-      pm.src = H0.person;
-    }
     if (!playIntro) { finish(); return; }
     const c = document.createElement('canvas'), w = 320, h = Math.round(320 * img.naturalHeight / img.naturalWidth);
-    c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+    c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true });
+    if (pm) { x.drawImage(pm, 0, 0, w, h); const md = x.getImageData(0, 0, w, h).data; pmask = new Uint8Array(w * h * 4); pmask.set(md); }
+    x.drawImage(img, 0, 0, w, h);
     makeDust(x.getImageData(0, 0, w, h).data, w, h);
     draw();
-    // start only after the heavy setup has settled, so the first animation frames are not skipped
     requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(intro)));
-  };
-  addEventListener('resize', () => { size(); draw(); });
-  gsap.ticker.add(t => { U.uDrift.value = t; draw(); });
+  });
+  addEventListener('resize', () => { size(); need = true; });
+  gsap.ticker.add(t => { if (!busy && !brushLive && !need) return; need = false; U.uDrift.value = t; if (brushStep) brushStep(); draw(); });
 
   let gone = false;
   const toPortfolio = () => { if (gone || document.body.classList.contains('intro')) return; gone = true; document.querySelector('.foot').click(); setTimeout(() => { gone = false; }, 2500); };
@@ -1064,55 +1075,59 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
   let ty = null; addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
   addEventListener('touchmove', e => { if (ty != null && ty - e.touches[0].clientY > 60) { ty = null; toPortfolio(); } }, { passive: true });
   // ---------- the hover, after the intro (mouse devices) ----------
-  // reference: the cursor paints a ribbon; its fresh end is grey static, it hardens to charcoal and,
-  // after a second or two, breaks up into scraps and is gone
-  let mask = null, MW = 0, MH = 0, field = null, fresh = null, brushLive = false, tip = null, aim = null;
-  const CELL = 4;
-  function brushSize() {
-    MW = Math.ceil(innerWidth / CELL); MH = Math.ceil(innerHeight / CELL);
-    field = new Float32Array(MW * MH); fresh = new Float32Array(MW * MH);
-    if (mask) mask.dispose();
-    mask = new THREE.DataTexture(new Uint8Array(MW * MH * 4), MW, MH, THREE.RGBAFormat, THREE.UnsignedByteType);
-    mask.minFilter = mask.magFilter = THREE.LinearFilter; mask.flipY = false; mask.needsUpdate = true;
-    U.uMask.value = mask; U.uCell.value = CELL * (renderer.getPixelRatio() || 1);
-  }
-  function splat(x, y) {
-    const R = Math.max(34, innerWidth * .031), cx = x / CELL, cy = y / CELL, rc = R / CELL;
-    for (let gy = Math.max(0, cy - rc | 0); gy <= Math.min(MH - 1, cy + rc | 0); gy++)
-      for (let gx = Math.max(0, cx - rc | 0); gx <= Math.min(MW - 1, cx + rc | 0); gx++) {
-        const dx = (gx + .5 - cx) * CELL, dy = (gy + .5 - cy) * CELL, d = Math.sqrt(dx * dx + dy * dy) / R, i = gy * MW + gx;
-        if (d < 1) { const v = .72 + .28 * (1 - d); if (v > field[i]) field[i] = v; fresh[i] = 1; }
-      }
-  }
+  // reference: a wide charcoal stroke follows the cursor, grey static over the person, and after a couple of
+  // seconds it tears into scraps and is gone. Drawn on the GPU: each frame the old stroke fades a little and the
+  // newest piece (last tip → this tip) is stamped in, in a quarter-size buffer.
+  let brushLive = false, brushStep = null, tip = null, aim = null, lastT = 0;
   if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduce) {
-    brushSize(); addEventListener('resize', brushSize);
+    const SC = .25;
+    const mk = () => { const r = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+      r.texture.generateMipmaps = false; return r; };
+    let rA = mk(), rB = mk();
+    const BU = { uPrev: { value: null }, uA: { value: [0, 0] }, uB: { value: [0, 0] }, uR: { value: 40 }, uFall: { value: 0 }, uH: { value: 1 }, uSc: { value: SC }, uOn: { value: 0 } };
+    const bScene = new THREE.Scene();
+    bScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: BU, depthTest: false, depthWrite: false,
+      vertexShader: `precision highp float; in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }`,
+      fragmentShader: `precision highp float; uniform sampler2D uPrev; uniform vec2 uA, uB; uniform float uR, uFall, uH, uSc, uOn; out vec4 o;
+void main(){
+  vec2 q = vec2(gl_FragCoord.x, uH - gl_FragCoord.y) / uSc;            // this cell, in page pixels
+  float f = max(texture(uPrev, gl_FragCoord.xy / vec2(textureSize(uPrev, 0))).r - uFall, 0.);
+  vec2 ab = uB - uA; float k = clamp(dot(q - uA, ab) / max(dot(ab, ab), 1e-4), 0., 1.);
+  float d = length(q - uA - ab * k) / uR;
+  if (uOn > .5 && d < 1.4) f = max(f, clamp(1.25 - d * .9, 0., 1.));    // a round brush, soft rim (the edge noise makes it cloudy)
+  o = vec4(f, 0., 0., 1.);
+}` })));
+    const bSize = () => {
+      const w = Math.max(1, Math.ceil(innerWidth * SC)), hh = Math.max(1, Math.ceil(innerHeight * SC));
+      rA.setSize(w, hh); rB.setSize(w, hh); BU.uH.value = hh;
+      const prev = renderer.getRenderTarget(); [rA, rB].forEach(r => { renderer.setRenderTarget(r); renderer.clear(); }); renderer.setRenderTarget(prev);
+      U.uMask.value = rA.texture; U.uCell.value = 4 * (renderer.getPixelRatio() || 1);
+    };
+    bSize(); addEventListener('resize', bSize);
+    let life = 0, acc = 0;
+    brushStep = () => {
+      const now = performance.now(), dt = Math.min(.05, lastT ? (now - lastT) / 1000 : .016); lastT = now;
+      BU.uR.value = Math.max(36, innerWidth * .034); acc += dt * .24 * 255; const lv = Math.floor(acc); acc -= lv; BU.uFall.value = lv / 255;   // whole 8-bit steps, any refresh rate BU.uOn.value = 0;
+      if (aim && tip) {
+        const k = 1 - Math.pow(.00002, dt), nx = tip.x + (aim.x - tip.x) * k, ny = tip.y + (aim.y - tip.y) * k;
+        if (Math.hypot(nx - tip.x, ny - tip.y) > .3) { BU.uA.value = [tip.x, tip.y]; BU.uB.value = [nx, ny]; BU.uOn.value = 1; life = 3.2; }
+        tip.x = nx; tip.y = ny;
+      }
+      BU.uPrev.value = rA.texture;
+      const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rB); renderer.render(bScene, cam); renderer.setRenderTarget(prev);
+      const sw = rA; rA = rB; rB = sw; U.uMask.value = rA.texture; U.uMaskOn.value = 1;
+      life -= dt;
+      if (life <= 0) { brushLive = false; U.uMaskOn.value = 0; lastT = 0; acc = 0; need = true; if (!aim) tip = null; }   // the stroke has fully gone
+    };
     addEventListener('pointermove', e => {
       if (document.body.classList.contains('intro')) { aim = tip = null; return; }
       aim = { x: e.clientX, y: e.clientY }; if (!tip) tip = { ...aim };
-      brushLive = true;
+      brushLive = true; life = Math.max(life, .3);
     }, { passive: true });
     document.addEventListener('pointerleave', () => { aim = null; });
-    gsap.ticker.add((t, dms) => {
-      if (!brushLive) return;
-      const dt = Math.min(.05, (dms || 16) / 1000);
-      if (aim && tip) {   // the brush tip stays right on the cursor, smoothed a touch
-        const k = 1 - Math.pow(.00002, dt), nx = tip.x + (aim.x - tip.x) * k, ny = tip.y + (aim.y - tip.y) * k;
-        const d = Math.hypot(nx - tip.x, ny - tip.y);
-        if (d > .6) { const n = Math.min(60, Math.ceil(d / 5)); for (let i = 1; i <= n; i++) splat(tip.x + (nx - tip.x) * i / n, tip.y + (ny - tip.y) * i / n); }
-        tip.x = nx; tip.y = ny;
-      }
-      let any = !!aim; const md = mask.image.data, fall = dt * .32, ff = dt * .9;
-      for (let i = 0, j = 0; i < field.length; i++, j += 4) {
-        let f = field[i], g = fresh[i];
-        if (f > 0) { f -= fall; if (f < 0) f = 0; field[i] = f; any = true; }
-        if (g > 0) { g -= ff; if (g < 0) g = 0; fresh[i] = g; }
-        md[j] = f * 255; md[j + 1] = g * 255;
-      }
-      mask.needsUpdate = true; U.uMaskOn.value = 1; U.uClock.value = t; brushLive = any;
-      if (!any) { U.uMaskOn.value = 0; tip = null; }
-    });
   }
   function finish() {
+    busy = false; need = true; U.uDone.value = 1;
     document.body.classList.remove('intro');
     words.forEach(w => { w.style.opacity = '1'; });
     U.uGray.value = 1; U.uColor.value = 1; U.uDust.value = 0;
@@ -1134,7 +1149,7 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
       .add(ink(words[2], 1, 0, .58), 2.7)                                                   // motion and Designer stay long blobs a while
       .add(ink(words[3], 1, 0, .78), 2.7)
       .add(ink(words[1], 1, 0, .26), 3.0)                                                   // the & pops in late
-      .add(() => { if (dust) { scene.remove(dust); dust.geometry.dispose(); dust = null; } }, 3.8);
+      .add(() => { if (dust) { scene.remove(dust); dust.geometry.dispose(); dust = null; } busy = false; need = true; U.uDone.value = 1; }, 3.8);
   }
 })();
 </script>

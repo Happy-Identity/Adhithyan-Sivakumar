@@ -137,7 +137,7 @@ export default function Shell() {
         off(R, ca); off(G, -ca * .35); off(B, -ca)
         el.style.transform = `scale(${1 + 1.1 * q})`
         el.style.opacity = String(Math.min(1, t / 140))
-        el.style.filter = p < 1 ? `${ca > .4 ? 'url(#pt-ca) ' : ''}blur(${(14 * Math.pow(q, 1.5)).toFixed(2)}px) saturate(${1 + .3 * q})` : ''
+        el.style.filter = p < 1 ? `blur(${(10 * Math.pow(q, 1.5)).toFixed(2)}px)` : ''   // the SVG colour-split filter made this stutter: plain blur only
         if (p < 1) requestAnimationFrame(step); else { el.style.transform = ''; el.style.opacity = '1' }
       }
       el.style.opacity = '0'

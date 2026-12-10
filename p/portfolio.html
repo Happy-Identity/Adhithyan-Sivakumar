@@ -149,9 +149,11 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 @media (max-width: 809.98px) {
   :root { --cw: 68vw; --ch: calc(var(--cw) / 1.6); }
   .topbar { padding: 14px 16px 0; font-size: 10.5px; white-space: nowrap; }
-  .filters { top: calc(50% - var(--ch) / 2 - 52px); gap: 16px; font-size: 12.5px; white-space: nowrap; }
-  .tabs { gap: 12px; white-space: nowrap; overflow-x: auto; max-width: 62vw; scrollbar-width: none; }
-  .views { gap: 10px; }
+  /* every filter on screen: the names wrap onto centred lines, the view icons sit under them */
+  .filters { top: calc(50% - var(--ch) / 2 - 18px); transform: translate(-50%, -100%); flex-direction: column; gap: 12px; width: 94vw; font-size: 13px; }
+  body.is-grid .filters { top: calc(12.2vh + 74px); }
+  .tabs { flex-wrap: wrap; justify-content: center; column-gap: 15px; row-gap: 8px; white-space: nowrap; }
+  .views { gap: 12px; }
   .views button, .views svg { width: 19px; height: 13px; }
   .frame { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 12px); }
   .caption { top: calc(50% + var(--ch) / 2 + 20px); }
@@ -180,10 +182,10 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="transitions.css?v=mxhohfzv">
-<script src="transitions.js?v=mxhohfzv"></script>
-<script src="vendor/gsap.min.js?v=mxhohfzv"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhohfzv">
+<link rel="stylesheet" href="transitions.css?v=mxhoqtdk">
+<script src="transitions.js?v=mxhoqtdk"></script>
+<script src="vendor/gsap.min.js?v=mxhoqtdk"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhoqtdk">
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
@@ -899,7 +901,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   addEventListener('pointerup', () => cur.classList.remove('is-down'));
 }
 </script>
-<script src="vendor/lenis.min.js?v=mxhohfzv"></script>
-<script src="smooth.js?v=mxhohfzv"></script>
+<script src="vendor/lenis.min.js?v=mxhoqtdk"></script>
+<script src="smooth.js?v=mxhoqtdk"></script>
 </body>
 </html>

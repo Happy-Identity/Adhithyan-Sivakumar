@@ -777,8 +777,10 @@ body:not(.about) { padding-top: 0; }
 .home.intro .topbar { opacity: 0; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
 /* measured from the reference at 1920 px: the name and the words share one line, ~34% down the page */
+.name span { display: inline-block; opacity: 0; }
 .name { position: fixed; z-index: 4; left: 3.6vw; top: 34vh; transform: translateY(-50%); margin: 0; font-family: var(--font-display); font-weight: 600; color: #f6f3ee;
-  font-size: clamp(34px, 4.6vw, 96px); letter-spacing: -0.045em; line-height: 1; pointer-events: none; opacity: 0; }
+  font-size: clamp(34px, 4.6vw, 96px); letter-spacing: -0.045em; line-height: 1; pointer-events: none; text-shadow: 0 0 10px rgba(255, 255, 255, .35); opacity: 0; }
+.name.ready { opacity: 1; }
 .words { position: fixed; z-index: 4; left: 0; right: 0; top: 34vh; height: 0; margin: 0; pointer-events: none;
   font-family: var(--font-display); font-weight: 500; font-size: clamp(46px, 5.9vw, 124px); letter-spacing: -0.05em; line-height: 1; color: #ece37e;
   text-shadow: 0 0 6px rgba(240, 226, 120, .55), 0 0 22px rgba(240, 205, 90, .35), 0 0 48px rgba(230, 180, 70, .18); }
@@ -890,6 +892,9 @@ window.HOME = {
   const H0 = window.HOME || {};
   const nameEl = document.querySelector('.name'), words = [...document.querySelectorAll('.words span')];
   if (H0.name) nameEl.textContent = H0.name;
+  nameEl.innerHTML = nameEl.textContent.trim().split(/\s+/).map(w => '<span>' + w + '</span>').join(' ');
+  const nameWords = [...nameEl.querySelectorAll('span')];
+  nameEl.classList.add('ready');
   if (H0.words) H0.words.forEach((w, i) => { if (words[i]) words[i].textContent = w; });
   if (H0.words) document.querySelector('.words').setAttribute('aria-label', H0.words.join(' '));
   if (H0.foot != null) document.querySelector('.foot span').textContent = H0.foot;
@@ -900,22 +905,30 @@ window.HOME = {
   // ink blobs (the same effect as the rest of the site)
   const svgNS = 'http://www.w3.org/2000/svg', defs = document.createElementNS(svgNS, 'svg'); let fid = 0;
   defs.setAttribute('width', '0'); defs.setAttribute('height', '0'); defs.style.position = 'absolute'; document.body.appendChild(defs);
-  function ink(el, dir, delay, dur) {      // dir 1: ink in, -1: blob away
+  /* the reference's "liquid ink": each word starts as a small solid blob that swells into the word's shape and then
+     sharpens into letters (and back again on the way out). It moves in steps, ~12 a second, like stop-motion. */
+  function ink(el, dir, delay, dur) {      // dir 1: in, -1: away
     const f = document.createElementNS(svgNS, 'filter'); f.id = 'hk' + (fid++);
-    f.setAttribute('x', '-10%'); f.setAttribute('y', '-50%'); f.setAttribute('width', '120%'); f.setAttribute('height', '200%');
+    f.setAttribute('x', '-20%'); f.setAttribute('y', '-80%'); f.setAttribute('width', '140%'); f.setAttribute('height', '260%');
     f.innerHTML = '<feGaussianBlur in="SourceGraphic" stdDeviation="0"/><feComponentTransfer><feFuncA type="linear" slope="1" intercept="0"/></feComponentTransfer>';
     defs.appendChild(f);
-    const blur = f.firstChild, fa = f.lastChild.firstChild, o = { p: 0 };
+    const blur = f.firstChild, fa = f.lastChild.firstChild, o = { p: 0 }, fs = parseFloat(getComputedStyle(el).fontSize) || 60;
+    let shown = -1;
     const set = () => {
-      const q = dir > 0 ? 1 - o.p : o.p, k = 15 * q;
-      blur.setAttribute('stdDeviation', (9 * q).toFixed(2) + ' ' + (2.2 * q).toFixed(2));
-      fa.setAttribute('slope', (1 + k).toFixed(3)); fa.setAttribute('intercept', (-0.38 * k).toFixed(3));
-      el.style.opacity = dir > 0 ? Math.min(1, o.p / 0.18).toFixed(3) : (o.p > 0.75 ? 1 - (o.p - 0.75) / 0.25 : 1).toFixed(3);
+      const steps = Math.max(3, Math.round(dur * 12)), p = Math.floor(o.p * steps) / steps;   // stop-motion steps
+      if (p === shown) return; shown = p;
+      const q = dir > 0 ? 1 - p : p;                       // 1 = all blob, 0 = crisp letters
+      const e = Math.pow(q, 1.3);
+      blur.setAttribute('stdDeviation', (fs * .26 * e).toFixed(2) + ' ' + (fs * .1 * e).toFixed(2));
+      // a hard edge cut low, so the blurred word shows as a solid blob from the start, then swells into the letters
+      fa.setAttribute('slope', q > 0.02 ? '16' : '1'); fa.setAttribute('intercept', q > 0.02 ? String(-(1.4 + 1.6 * e)) : '0');
+      el.style.opacity = dir > 0 ? (p > 0 ? '1' : '0') : (p < 1 ? '1' : '0');
     };
-    el.style.filter = 'url(#' + f.id + ')'; set();
-    return gsap.to(o, { p: 1, duration: dur, delay, ease: dir > 0 ? 'power2.out' : 'power1.in', onUpdate: set,
-      onComplete: () => { el.style.filter = ''; if (dir > 0) el.style.opacity = '1'; f.remove(); } });
+    // the filter goes on only when this animation actually starts (the "away" one is built early, it must not take over)
+    return gsap.to(o, { p: 1, duration: dur, delay, ease: 'none', onStart: () => { shown = -1; el.style.filter = 'url(#' + f.id + ')'; set(); }, onUpdate: set,
+      onComplete: () => { el.style.filter = ''; el.style.opacity = dir > 0 ? '1' : '0'; f.remove(); } });
   }
+
 
   // ---------- Three.js: the photo plane and the dust ----------
   const img = new Image(); img.src = H0.image || 'home-hero.jpg';
@@ -1000,7 +1013,9 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
     const c = document.createElement('canvas'), w = 320, h = Math.round(320 * img.naturalHeight / img.naturalWidth);
     c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
     makeDust(x.getImageData(0, 0, w, h).data, w, h);
-    intro();
+    draw();
+    // start only after the heavy setup has settled, so the first animation frames are not skipped
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(intro)));
   };
   addEventListener('resize', () => { size(); draw(); });
   gsap.ticker.add(t => { U.uDrift.value = t; draw(); });
@@ -1017,16 +1032,17 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
   }
   function intro() {
     try { sessionStorage.setItem('home-intro', '1'); } catch (e) {}
+    gsap.ticker.lagSmoothing(120, 33);   // a slow frame never makes the intro jump ahead
     const tl = gsap.timeline({ delay: .5 });
-    tl.add(ink(nameEl, 1, 0, .55), 0)                                                      // the name inks in
+    tl.add(nameWords.map((w, i) => ink(w, 1, i * .07, .42)), 0)                           // the name inks in, word by word
       .to(U.uDust, { value: 1, duration: .5 }, .3)
       .to(U.uT, { value: 1.45, duration: 2.4, ease: 'none' }, .3)                          // the dust gathers into the picture
       .to(U.uGray, { value: 1, duration: .7, ease: 'power1.in' }, 1.85)                     // dense grainy black and white
       .to(U.uDust, { value: 0, duration: .5 }, 2.35)
-      .add(ink(nameEl, -1, 0, .3), 2.5)                                                     // the name blobs away
+      .add(nameWords.map((w, i) => ink(w, -1, i * .05, .34)), 2.5)                         // the name melts back into blobs…
       .to(U.uColor, { value: 1, duration: .8, ease: 'power1.inOut' }, 2.6)                  // the lights come on
       .add(() => document.body.classList.remove('intro'), 2.95)                             // the menu appears
-      .add(words.map((w, i) => ink(w, 1, i * .12, .5)), 2.8)                                // Web, &, motion, Designer
+      .add(words.map((w, i) => ink(w, 1, i * .12, .46)), 2.62)                              // …as Web, &, motion, Designer grow out
       .add(() => { if (dust) { scene.remove(dust); dust.geometry.dispose(); dust = null; } }, 3.8);
   }
 })();

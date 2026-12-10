@@ -1,4 +1,4 @@
 :HL["/Adhithyan-Sivakumar/_next/static/chunks/0u827me_ac_po.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"portfolio","h":96,"c":"$Q2"}]]
-0:{"b":"WJfHyokDAwY8pDYwSIJrR","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"oZIrFDBEuZdLzaAFuyZ5N","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

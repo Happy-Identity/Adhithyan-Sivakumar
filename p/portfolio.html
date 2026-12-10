@@ -180,10 +180,10 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="transitions.css?v=mxhnwsxz">
-<script src="transitions.js?v=mxhnwsxz"></script>
-<script src="vendor/gsap.min.js?v=mxhnwsxz"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhnwsxz">
+<link rel="stylesheet" href="transitions.css?v=mxho6mnw">
+<script src="transitions.js?v=mxho6mnw"></script>
+<script src="vendor/gsap.min.js?v=mxho6mnw"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxho6mnw">
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
@@ -270,6 +270,9 @@ function inkIn(el, delay = 0, dur = 800) {
 /* ---------- WebGL2: the curved wall and the bento grid (both measured from the reference recordings) ---------- */
 const cv = $('#wall');
 const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: true });
+// the graphics card can drop the drawing (other tabs, sleep, a driver reset): rebuild it rather than stay blank
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); }, false);
+cv.addEventListener('webglcontextrestored', () => { location.replace(location.pathname + location.search + location.hash); }, false);
 const COLS = 5, ROWS = Math.ceil(PROJECTS.length / 5), CELL_W = 768, CELL_H = 480;   // the cover sheet holds every project
 let CAP_H = 120;   // caption cell height: phone captions are bigger (measured from the reference phone recording)   // cover cells are 1.6:1; caption cells sit under them in a second atlas
 let list = PROJECTS.map((p, i) => i);          // indices of the projects in the current filter
@@ -572,13 +575,7 @@ function loop(now) {
   gVel += (gv - gVel) * kf(0.16); if (Math.abs(gVel) < 0.02 && gScroll === gTarget) gVel = 0;
   draw();
   const sl = slotNow();
-  if (!inGrid() && sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); if (!isOpen() && !canHover) playVideo(projAt(sl)); }
-  if (canHover && !inGrid() && !isOpen()) {   // mouse on the settled centre card: its film comes in; off it: the banner alone
-    const c = Math.round(scroll / PITCH);
-    const on = hx >= 0 && !dragging && Math.abs(hy - H / 2) < CH * 0.6 && slotAtX(hx) === c && Math.abs(scroll - target) < PITCH * 0.3;
-    const want = on ? projAt(c) : -1;
-    if (want !== vidItem) playVideo(want);
-  }
+  if (!inGrid() && sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); if (!isOpen()) playVideo(projAt(sl)); }   // wall: the centre card plays by itself
   placeGridFrame();
   const playing = vid && vidReady && !vid.paused;
   if (playing || scroll !== target || Math.abs(zoom - 1) > 0.0005 || fade !== fadeTarget || gmix !== gmixTarget || gScroll !== gTarget || gVel !== 0 || dragging || now - lastWheel < 200) raf = requestAnimationFrame(loop); else lastT = 0;
@@ -649,19 +646,18 @@ function clickAt(x, y) {
   if (i === Math.round(target / PITCH) && Math.abs(scroll - target) < PITCH * 0.2) { scroll = target; draw(); openProject(projAt(i), true); }
   else { target = i * PITCH; kick(); }
 }
-let gHover = -1, hx = -1, hy = -1;
+let gHover = -1;
 const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
 function hoverAt(x, y) {
   if (!canHover) return;
-  if (isOpen() || x < 0) { setHot(false); gHover = -1; hx = -1; if (!isOpen()) playVideo(-1); placeGridFrame(); return; }
+  if (isOpen() || x < 0) { setHot(false); gHover = -1; if (!isOpen() && inGrid()) playVideo(-1); placeGridFrame(); return; }
   if (inGrid()) {
     const h = gridAt(x, y);
     gHover = h ? h.j : -1; setHot(!!h);
     playVideo(h ? list[h.j] : -1); placeGridFrame(); return;
   }
   const onBand = Math.abs(y - H / 2) < CH * 0.6, i = onBand ? slotAtX(x) : null;
-  setHot(i !== null);
-  hx = x; hy = y; kick();   // the loop brings the centre card's film in while the mouse is on it
+  setHot(i !== null);   // wall: the film follows the centre card, not the mouse (grid view: hover plays it)
 }
 function setHot(on) {
   cv.classList.toggle('is-hot', on);
@@ -898,7 +894,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   addEventListener('pointerup', () => cur.classList.remove('is-down'));
 }
 </script>
-<script src="vendor/lenis.min.js?v=mxhnwsxz"></script>
-<script src="smooth.js?v=mxhnwsxz"></script>
+<script src="vendor/lenis.min.js?v=mxho6mnw"></script>
+<script src="smooth.js?v=mxho6mnw"></script>
 </body>
 </html>

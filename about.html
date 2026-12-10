@@ -900,6 +900,8 @@ body.about { background: var(--paper); }
 }
 </style>
 <script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="transitions.css">
+<script src="transitions.js"></script>
 </head>
 <body class="about">
 <div class="stage" aria-hidden="true">
@@ -1287,6 +1289,25 @@ document.addEventListener('pointerleave', () => { last = null; });
   addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(upd); }, { passive: true });
   addEventListener('resize', upd); upd();
 })();
+// leaving for Contacts (from the reference): the colour half turns into dots before the face shrinks into the strip
+window.__spreadDots = ms => {
+  const s0 = splitX(), t0 = performance.now();
+  const step = t => {
+    const p = Math.min(1, (t - t0) / ms), e = p * p * (3 - 2 * p), s = s0 * (1 - e);
+    document.documentElement.style.setProperty('--split', s + 'px');
+    if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(s)); glDraw(t); }
+    splitDev = s * dpr;
+    if (!raf) render();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+window.__restoreDots = () => {
+  document.documentElement.style.removeProperty('--split');
+  const s = splitX();
+  if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(s)); glDraw(performance.now()); }
+  splitDev = s * dpr; if (!raf) render();
+};
 img.onload = build; img.src = PHOTO;
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
 

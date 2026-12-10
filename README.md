@@ -19,3 +19,10 @@ npm run publish-site   # builds and copies the site to the repository root
 ```
 
 Then commit and push: GitHub Pages serves the repository root.
+
+## Project videos
+
+The originals stay in the private repository `Happy-Identity/adhi-media`. The site only carries web copies made from
+them (at most 1280 px, watermarked, plus an 8-second silent hover loop, a cover and three stills), in `p/work/`.
+To add a project: encode its web copies the same way into `site/public/p/work/`, add it to `PROJECTS` in
+`site/public/p/portfolio.html`, then `npm run publish-site`.

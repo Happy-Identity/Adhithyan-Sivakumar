@@ -93,7 +93,8 @@ body.no-gl #wall { display: none; }
 .media { position: fixed; z-index: 6; left: 0; top: 0; bottom: 0; width: 66.6667vw; overflow-y: auto; padding: 88px 24px 24px 25px; display: flex; flex-direction: column; gap: 24px; visibility: hidden; scrollbar-width: none; }
 .media::-webkit-scrollbar { display: none; }
 body.is-open .media.is-shown { visibility: visible; }
-.media img, .media video { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; background: #241a12; }
+.media img, .media video { width: 100%; height: auto; max-height: 86vh; display: block; object-fit: contain; background: #140e09; }
+.media video.film, .panel-media video.film { background: #000; }
 .flyer { position: fixed; z-index: 7; object-fit: cover; pointer-events: none; will-change: left, top, width, height; }
 .panel { position: fixed; z-index: 8; top: 0; right: 0; bottom: 0; width: 33.3333vw; background: var(--paper); color: var(--ink); overflow-y: auto; padding: 88px 24px 40px 26px; transform: translateX(101%); transition: transform .95s cubic-bezier(.7, 0, .2, 1); box-shadow: -18px 0 50px rgba(10, 6, 3, .35); }
 body.is-open .panel { transform: none; }
@@ -144,8 +145,8 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 @media (max-width: 809.98px) {
   :root { --cw: 68vw; --ch: calc(var(--cw) / 1.6); }
   .topbar { padding: 14px 16px 0; font-size: 10.5px; white-space: nowrap; }
-  .filters { top: calc(50% - var(--ch) / 2 - 52px); gap: 30px; font-size: 13px; }
-  .tabs { gap: 10px; }
+  .filters { top: calc(50% - var(--ch) / 2 - 52px); gap: 16px; font-size: 12.5px; white-space: nowrap; }
+  .tabs { gap: 9px; white-space: nowrap; }
   .views { gap: 10px; }
   .views button, .views svg { width: 19px; height: 13px; }
   .frame { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 12px); }
@@ -168,7 +169,7 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
   .facts { font-size: 12.5px; line-height: 1.3; gap: 6px 12px; }
   .panel-media { display: flex; flex-direction: column; gap: 10px; margin-top: 44px; }
   .pills { display: block; }
-  .panel-media img, .panel-media video { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; }
+  .panel-media img, .panel-media video { width: 100%; height: auto; max-height: 80vh; display: block; object-fit: contain; }
 }
 @media (min-width: 810px) { .panel-media { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -193,6 +194,9 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="2d" aria-pressed="false">2D</button>
     <button type="button" data-f="motion" aria-pressed="false">Motion</button>
+    <button type="button" data-f="brand" aria-pressed="false">Brands</button>
+    <button type="button" data-f="sports" aria-pressed="false">Sports</button>
+    <button type="button" data-f="ai" aria-pressed="false">AI</button>
   </div>
   <div class="views" role="group" aria-label="View">
     <button type="button" data-v="wall" aria-pressed="true" aria-label="Carousel view"><svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.6" color="#f6ebd3"><rect x="7" y="2" width="10" height="12" rx="1"/><rect x="1" y="5" width="4" height="6" rx=".8"/><rect x="19" y="5" width="4" height="6" rx=".8"/></svg></button>
@@ -202,7 +206,6 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 
 <div class="frame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
 <div class="caption" aria-live="polite"><b class="ink">&nbsp;</b><span class="ink">&nbsp;</span></div>
-<p class="note">Sample projects — replace with Adhi's real work</p>
 
 <div class="grid" aria-label="All projects"></div>
 <div class="gframe" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
@@ -218,11 +221,11 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
   <div class="pills">
     <a class="pill back2" href="portfolio.html"><svg viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 6H2M6.5 1.5 2 6l4.5 4.5"/></svg>All projects</a>
   </div>
-  <p class="sample-note">Sample project — replace with Adhi's real work.</p>
 </aside>
 
 <script>
-const PROJECTS = [{"slug": "brew-co", "title": "Brew & Co.", "type": "Coffee brand explainer", "cat": "2d", "year": "2025", "client": "Brew & Co., Chennai", "work": "Explainer video", "role": "Script, design, 2D animation", "sub1": "A café brand in three warm minutes", "sub2": "from the first sip to the last frame.", "text": "SAMPLE — A short explainer that walks new customers through the menu and the roastery. Replace with Adhi's real project."}, {"slug": "orbit", "title": "Orbit", "type": "App onboarding animation", "cat": "motion", "year": "2025", "client": "Orbit (fintech app)", "work": "UI motion", "role": "Motion design, Lottie export", "sub1": "Onboarding that feels like play", "sub2": "before the first tap.", "text": "SAMPLE — Five onboarding screens brought to life with soft, bouncy motion, exported as Lottie. Replace with Adhi's real project."}, {"slug": "monsoon", "title": "Monsoon", "type": "Short film title sequence", "cat": "2d", "year": "2024", "client": "Independent short film", "work": "Title sequence", "role": "Storyboard, 2D animation, compositing", "sub1": "A title sequence that smells of rain", "sub2": "before the story begins.", "text": "SAMPLE — Hand-drawn layers of hills and cloud that drift apart as the credits appear. Replace with Adhi's real project."}, {"slug": "pulse", "title": "Pulse", "type": "Logo reveal and social ads", "cat": "motion", "year": "2025", "client": "Pulse Fitness", "work": "Brand motion", "role": "Motion design, sound sync", "sub1": "A logo that moves like a heartbeat", "sub2": "in six seconds.", "text": "SAMPLE — A logo reveal and six short social ads cut to the beat of the brand's music. Replace with Adhi's real project."}, {"slug": "paper-fox", "title": "Paper Fox", "type": "Children's story animation", "cat": "2d", "year": "2024", "client": "Little Pages (publisher)", "work": "Animated storybook", "role": "Character design, 2D animation", "sub1": "A bedtime story kids ask for again", "sub2": "every single night.", "text": "SAMPLE — A paper-cut fox and his friends, animated page by page for an interactive storybook. Replace with Adhi's real project."}, {"slug": "lumen", "title": "Lumen", "type": "Product launch film", "cat": "motion", "year": "2026", "client": "Lumen Lighting", "work": "Launch film", "role": "Motion design, 3D-look 2D", "sub1": "A lamp launch in pure light", "sub2": "without a single photo.", "text": "SAMPLE — A launch film built from shapes and glow, so the product feels warm before you see it. Replace with Adhi's real project."}, {"slug": "chai-stories", "title": "Chai Stories", "type": "Character web series", "cat": "2d", "year": "2023", "client": "Chai Stories (YouTube)", "work": "Web series, 6 episodes", "role": "Characters, storyboards, 2D animation", "sub1": "Small stories over a cup of chai", "sub2": "six episodes long.", "text": "SAMPLE — Characters, boards and 2D animation for a gentle web series about everyday moments. Replace with Adhi's real project."}, {"slug": "grid", "title": "Grid Studio", "type": "Kinetic typography reel", "cat": "motion", "year": "2026", "client": "Grid Studio", "work": "Type animation", "role": "Typography, motion design", "sub1": "Words that dance on the beat", "sub2": "for forty-five seconds.", "text": "SAMPLE — A kinetic type reel for a design studio, every word timed to the voice-over. Replace with Adhi's real project."}];
+const PROJECTS = [{"slug": "zivy-promo", "title": "Zivy", "type": "2D promo film", "cat": "2d", "client": "Zivy", "work": "Promo video", "sub1": "Promo video", "sub2": "for Zivy."}, {"slug": "celio-naruto", "title": "Celio × Naruto", "type": "Brand reel", "cat": "brand", "client": "Celio", "work": "Social reel", "sub1": "Social reel", "sub2": "for Celio."}, {"slug": "bfc-the-boys", "title": "BFC — The Boys", "type": "Match-day poster animation", "cat": "sports", "client": "Bengaluru FC", "work": "Match-day poster", "sub1": "Match-day poster", "sub2": "for Bengaluru FC."}, {"slug": "colorshine", "title": "Built to Last", "type": "AI film", "cat": "ai", "client": "Colorshine", "work": "Brand film", "sub1": "Brand film", "sub2": "for Colorshine."}, {"slug": "mysore-dasara", "title": "Mysore Dasara", "type": "Vox-style motion reel", "cat": "motion", "client": "", "work": "Motion graphics reel", "sub1": "Motion graphics reel", "sub2": ""}, {"slug": "mario-hiring", "title": "Mario Hiring", "type": "2D recruitment film", "cat": "2d", "client": "Mario", "work": "Hiring video", "sub1": "Hiring video", "sub2": "for Mario."}, {"slug": "dabl-edcon", "title": "Dabl EDCON", "type": "Event recap", "cat": "brand", "client": "Dabl", "work": "Event recap film", "sub1": "Event recap film", "sub2": "for Dabl."}, {"slug": "king-of-kotha", "title": "King of Kotha", "type": "Poster animation", "cat": "sports", "client": "Kerala Blasters FC", "work": "Poster animation", "sub1": "Poster animation", "sub2": "for Kerala Blasters FC."}, {"slug": "tdh-christmas", "title": "TDH Christmas", "type": "AI festive reel", "cat": "ai", "client": "TDH", "work": "Festive reel", "sub1": "Festive reel", "sub2": "for TDH."}, {"slug": "white-gold-reel", "title": "White Gold", "type": "Motion graphics reel", "cat": "motion", "client": "White Gold", "work": "Social reel", "sub1": "Social reel", "sub2": "for White Gold."}, {"slug": "ganesh-chaturthi", "title": "Ganesh Chaturthi", "type": "2D festive reel", "cat": "2d", "client": "ISH", "work": "Festive reel", "sub1": "Festive reel", "sub2": "for ISH."}, {"slug": "yrg-logo", "title": "YRG", "type": "New logo animation", "cat": "brand", "client": "YRG", "work": "Logo animation", "sub1": "Logo animation", "sub2": "for YRG."}, {"slug": "vijay-malik", "title": "Vijay Malik", "type": "Player poster animation", "cat": "sports", "client": "", "work": "Poster animation", "sub1": "Poster animation", "sub2": ""}, {"slug": "kalai-launch", "title": "Kalai", "type": "Launch reel", "cat": "motion", "client": "Kalai", "work": "Launch reel", "sub1": "Launch reel", "sub2": "for Kalai."}, {"slug": "core-leadership", "title": "Core Leadership", "type": "2D animation", "cat": "2d", "client": "", "work": "Explainer", "sub1": "Explainer", "sub2": ""}, {"slug": "wg-comment-reel", "title": "White Gold — Comments", "type": "Brand reel", "cat": "brand", "client": "White Gold", "work": "Social reel", "sub1": "Social reel", "sub2": "for White Gold."}, {"slug": "rcb-ooh", "title": "RCB", "type": "Billboard animation", "cat": "sports", "client": "Royal Challengers Bengaluru", "work": "Out-of-home (OoH)", "sub1": "Out-of-home (OoH)", "sub2": "for Royal Challengers Bengaluru."}, {"slug": "wg-onam", "title": "White Gold — Onam", "type": "Festive ad", "cat": "brand", "client": "White Gold", "work": "Festive ad", "sub1": "Festive ad", "sub2": "for White Gold."}, {"slug": "pulse-of-indiranagar", "title": "Pulse of Indiranagar", "type": "Title animation", "cat": "motion", "client": "", "work": "Title animation", "sub1": "Title animation", "sub2": ""}, {"slug": "kantara-ooh", "title": "Kantara", "type": "Billboard animation", "cat": "motion", "client": "", "work": "Out-of-home (OoH)", "sub1": "Out-of-home (OoH)", "sub2": ""}, {"slug": "wg-sale", "title": "White Gold — Sale", "type": "Sale ad", "cat": "brand", "client": "White Gold", "work": "Sale ad", "sub1": "Sale ad", "sub2": "for White Gold."}, {"slug": "amudham-logo", "title": "Amudham", "type": "Logo animation", "cat": "motion", "client": "Amudham", "work": "Logo animation", "sub1": "Logo animation", "sub2": "for Amudham."}, {"slug": "bfc-ooh", "title": "BFC", "type": "Billboard animation", "cat": "sports", "client": "Bengaluru FC", "work": "Out-of-home (OoH)", "sub1": "Out-of-home (OoH)", "sub2": "for Bengaluru FC."}, {"slug": "rukmani", "title": "Rukmani", "type": "Brand post", "cat": "brand", "client": "Rukmani", "work": "Social post", "sub1": "Social post", "sub2": "for Rukmani."}, {"slug": "life-at-unico", "title": "Life @ Unico", "type": "Logo animation", "cat": "motion", "client": "Unico", "work": "Logo animation", "sub1": "Logo animation", "sub2": "for Unico."}];
+
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = () => innerWidth < 810;
 const $ = s => document.querySelector(s);
@@ -259,7 +262,7 @@ function inkIn(el, delay = 0, dur = 800) {
 /* ---------- WebGL2: the curved wall and the bento grid (both measured from the reference recordings) ---------- */
 const cv = $('#wall');
 const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: true });
-const COLS = 4, ROWS = 2, CELL_W = 1024, CELL_H = 640;
+const COLS = 5, ROWS = Math.ceil(PROJECTS.length / 5), CELL_W = 768, CELL_H = 480;   // the cover sheet holds every project
 let CAP_H = 120;   // caption cell height: phone captions are bigger (measured from the reference phone recording)   // cover cells are 1.6:1; caption cells sit under them in a second atlas
 let list = PROJECTS.map((p, i) => i);          // indices of the projects in the current filter
 let scroll = 0, target = 0, lastWheel = 0, zoom = 1, fade = 1, fadeTarget = 1, others = 1, hideSlot = 1e9, dpr = 1;
@@ -275,7 +278,7 @@ precision highp float; precision highp int;
 uniform sampler2D uAtlas, uCap, uVid;
 uniform vec2 uRes; uniform vec3 uCard;
 uniform float uScroll, uZoom, uFade, uOthers, uHide, uN, uBendOn, uDpr, uA, uK, uQ, uMode, uAlpha, uHasVid, uVidProg, uGVel;
-uniform int uIdx[16]; uniform int uVidItem, uGHide;
+uniform int uIdx[40]; uniform int uVidItem, uGHide;
 uniform vec4 uG; uniform vec4 uG2; uniform vec3 uGR;   // grid: colW, gap, pitch, capH | cols, top, scroll, centreY
 out vec4 o;
 
@@ -516,7 +519,7 @@ function draw() {
   gl.uniform1f(u.uVidProg, vid && vid.duration ? vid.currentTime / vid.duration : 0);
   gl.uniform1i(u.uGHide, gHide); gl.uniform1f(u.uGVel, gVel);
   gl.uniform4f(u.uG, G.colW, G.gap, G.pitch, G.capH); gl.uniform4f(u.uG2, G.cols, G.top, gScroll, G.cz); gl.uniform3f(u.uGR, G.ye, G.yb, G.r);
-  const idx = new Int32Array(16); list.forEach((v, k) => idx[k] = v); gl.uniform1iv(u.uIdx, idx);
+  const idx = new Int32Array(40); list.forEach((v, k) => idx[k] = v); gl.uniform1iv(u.uIdx, idx);
   if (gmix < 0.999) { gl.uniform1f(u.uMode, 0); gl.uniform1f(u.uAlpha, 1 - gmix); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   if (gmix > 0.001) { gl.uniform1f(u.uMode, 1); gl.uniform1f(u.uAlpha, gmix * fade); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 }
@@ -685,16 +688,17 @@ const media = $('.media'), panel = $('.panel');
 let openIdx = -1, busy = false, openedFromGrid = -1;
 function fill(pi) {
   const p = PROJECTS[pi];
-  const imgs = [1, 2, 3].map(n => '<img alt="' + p.title + ' — image ' + n + ' (sample)" src="work/' + p.slug + '-' + n + '.jpg">');
-  imgs.splice(1, 0, '<video src="work/' + p.slug + '.mp4" muted loop playsinline autoplay aria-label="' + p.title + ' — film (sample)"></video>');
+  const film = '<video class="film" src="work/' + p.slug + '-film.mp4" poster="work/' + p.slug + '-cover.jpg" controls playsinline preload="metadata" controlslist="nodownload noplaybackrate" disablepictureinpicture disableremoteplayback oncontextmenu="return false" aria-label="' + p.title + ' — film"></video>';
+  const imgs = [film].concat([1, 2, 3].map(n => '<img alt="' + p.title + ' — still ' + n + '" src="work/' + p.slug + '-' + n + '.jpg" draggable="false" oncontextmenu="return false">'));
   media.innerHTML = imgs.join('');
   panel.querySelector('.panel-media').innerHTML = imgs.join('');
   panel.querySelector('.count').textContent = String(pi + 1).padStart(2, '0') + ' / ' + String(PROJECTS.length).padStart(2, '0');
   panel.querySelector('h1').textContent = p.title;
   panel.querySelector('h2 .m').textContent = p.sub1;
   panel.querySelector('h2 .d').textContent = p.sub2;
-  panel.querySelector('.lead').textContent = p.text;
-  panel.querySelector('.facts').innerHTML = '<dt>Year</dt><dd>' + p.year + '</dd><dt>Role</dt><dd>' + p.role + '</dd><dt>Client</dt><dd>' + p.client + '</dd><dt>Type</dt><dd>' + (p.cat === '2d' ? '2D animation' : 'Motion design') + '</dd><dt>Work</dt><dd>' + p.work + '</dd>';
+  panel.querySelector('.lead').textContent = p.text || '';
+  const CATS = { '2d': '2D animation', motion: 'Motion design', brand: 'Brand film', sports: 'Sports', ai: 'AI-assisted animation' };
+  panel.querySelector('.facts').innerHTML = [['Client', p.client], ['Type', CATS[p.cat]], ['Work', p.work], ['Year', p.year], ['Role', p.role]].filter(r => r[1]).map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('');
   document.title = p.title + ' — Adhithyan Sivakumar';
 }
 function frameRect() { return { left: W / 2 - CW / 2, top: H / 2 - CH / 2, width: CW, height: CH }; }
@@ -730,6 +734,7 @@ function openProject(pi, animate, fromRect, gridJ) {
   setTimeout(reveal, 520);
 }
 function closeProject() {
+  document.querySelectorAll('.media video, .panel-media video').forEach(v => v.pause());   // the film stops when the project closes
   if (busy || openIdx < 0) return; busy = true;
   const pi = openIdx; openIdx = -1;
   history.replaceState(null, '', location.pathname);

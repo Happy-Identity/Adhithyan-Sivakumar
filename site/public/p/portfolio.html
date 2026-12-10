@@ -287,13 +287,19 @@ uniform vec4 uG; uniform vec4 uG2; uniform vec3 uGR;   // grid: colW, gap, pitch
 out vec4 o;
 
 vec3 itemRGB(int idx, vec2 uv){
-  if (idx == uVidItem && uHasVid > .5) {   // the hovered card plays its video, filling the card without stretching
-    float ca = ${CELL_W / CELL_H}; vec2 q = uv - .5;
-    if (uVidA < ca) q.y *= uVidA / ca; else q.x *= ca / uVidA;
-    return texture(uVid, q + .5).rgb;
-  }
   vec2 cell = vec2(float(idx % ${COLS}), float(idx / ${COLS}));
   vec2 st = (cell + uv * vec2(${(CELL_W - 2) / CELL_W}, ${(CELL_H - 2) / CELL_H}) + vec2(${1 / CELL_W}, ${1 / CELL_H})) / vec2(${COLS}., ${ROWS}.);
+  if (idx == uVidItem && uHasVid > .5) {   // the centre card: its banner, with the film playing inside in its own shape
+    float ca = ${CELL_W / CELL_H};
+    vec3 ban = textureLod(uAtlas, st, 3.5).rgb * .55;                      // the cover, soft and dimmed, as the banner
+    float sc = min(.84 * ca / uVidA, .84);                                  // the film fits inside 84 % of the card
+    vec2 sz = vec2(sc * uVidA / ca, sc), lo = .5 - sz / 2.;
+    vec2 f = (uv - lo) / sz;
+    vec2 dd = max(max(lo - uv, uv - (lo + sz)), 0.);
+    ban *= 1. - .45 * exp(-length(dd * vec2(ca, 1.)) * 28.);              // a soft shadow around the film
+    if (f.x >= 0. && f.y >= 0. && f.x <= 1. && f.y <= 1.) return texture(uVid, f).rgb;
+    return ban;
+  }
   return texture(uAtlas, st).rgb;
 }
 
@@ -557,7 +563,7 @@ function loop(now) {
   gVel += (gv - gVel) * kf(0.16); if (Math.abs(gVel) < 0.02 && gScroll === gTarget) gVel = 0;
   draw();
   const sl = slotNow();
-  if (!inGrid() && sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); }
+  if (!inGrid() && sl !== shown && Math.abs(scroll - sl * PITCH) < PITCH * 0.5) { shown = sl; setCaption(projAt(sl)); if (!isOpen()) playVideo(projAt(sl)); }
   placeGridFrame();
   const playing = vid && vidReady && !vid.paused;
   if (playing || scroll !== target || Math.abs(zoom - 1) > 0.0005 || fade !== fadeTarget || gmix !== gmixTarget || gScroll !== gTarget || gVel !== 0 || dragging || now - lastWheel < 200) raf = requestAnimationFrame(loop); else lastT = 0;
@@ -632,15 +638,14 @@ let gHover = -1;
 const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
 function hoverAt(x, y) {
   if (!canHover) return;
-  if (isOpen() || x < 0) { setHot(false); gHover = -1; if (!isOpen()) playVideo(-1); placeGridFrame(); return; }
+  if (isOpen() || x < 0) { setHot(false); gHover = -1; if (!isOpen() && inGrid()) playVideo(-1); placeGridFrame(); return; }
   if (inGrid()) {
     const h = gridAt(x, y);
     gHover = h ? h.j : -1; setHot(!!h);
     playVideo(h ? list[h.j] : -1); placeGridFrame(); return;
   }
   const onBand = Math.abs(y - H / 2) < CH * 0.6, i = onBand ? slotAtX(x) : null;
-  setHot(i !== null);
-  playVideo(i !== null && !dragging ? projAt(i) : -1);
+  setHot(i !== null);   // the wall's video follows the centre card, not the mouse
 }
 function setHot(on) {
   cv.classList.toggle('is-hot', on);
@@ -681,7 +686,7 @@ document.querySelectorAll('.views button').forEach(b => b.addEventListener('clic
   const g = b.dataset.v === 'grid';
   gmixTarget = g ? 1 : 0; gTarget = gScroll = 0; gHover = -1;
   document.body.classList.toggle('is-grid', g);
-  playVideo(-1); kick();
+  playVideo(-1); if (!g) shown = -1; kick();   // back on the wall: the centre card plays again
 }));
 const fallback = $('.grid');
 function buildFallback() {

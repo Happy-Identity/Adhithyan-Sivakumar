@@ -42,3 +42,7 @@ html.pt-arrive-frame .framed.portrait > .cross { opacity: 1; }
 html.pt-arrive:not(.pt-arrive-links) .social a { opacity: 0; }
 html.pt-arrive .meta, html.pt-arrive .form, html.pt-arrive .footer { opacity: 0; transition: opacity .5s ease; }
 html.pt-arrive-rest .meta, html.pt-arrive-rest .form, html.pt-arrive-rest .footer { opacity: 1; }
+
+/* hide the browser's own scrollbar (white strip beside the TV frame); scrolling still works */
+html, body { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { width: 0; height: 0; display: none; background: transparent; }

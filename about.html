@@ -1343,17 +1343,19 @@ window.__morphToContact = () => new Promise(done => {
   // the frame closes from the full screen to a face-sized box, then to the strip
   const faceW = box.W * 0.62, faceH = box.H * 2.4, fcx = box.L + box.W / 2, fcy = box.T + box.H * 0.62;
   const blur = smearF.querySelector('feGaussianBlur'), off = smearF.querySelector('feOffset');
-  colorEl.style.filter = 'url(#ptsmear)';
+  const phone = vw < 810;
+  if (!phone) colorEl.style.filter = 'url(#ptsmear)';
   cv.style.transition = 'opacity .35s ease'; cv.style.opacity = '1';   // phone keeps its dots faint behind the text; the strip needs them full
   tilt.style.transformOrigin = '0 0';
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = 560, t0 = performance.now(), split0 = splitX();
+  const dur = (phone ? 820 : 560) * (window.__ptSlow || 1), t0 = performance.now(), split0 = splitX();
   const step = now => {
-    const p = Math.min(1, (now - t0) / dur), e = ease(p);
+    const p = window.__ptP != null ? window.__ptP : Math.min(1, (now - t0) / dur), e = ease(p);   // __ptP: test hook to hold a frame
     // the dots sweep across the colour half in the first part, so the whole face ends up dotted like the strip
     const sp = split0 * (1 - Math.min(1, p / 0.45));
     if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(sp)); glDraw(now); if (!raf) render(); }
+    if (phone) return phoneStep(now, p);
     const S = lerp(S0, S1, e), Tx = lerp(T0x, T1x, e), Ty = lerp(T0y, T1y, e);
     tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
     // clip: first to a face box (by 60% of the way), then to the strip
@@ -1365,7 +1367,23 @@ window.__morphToContact = () => new Promise(done => {
     blur.setAttribute('stdDeviation', (60 * Math.min(1, p * 1.8)).toFixed(1) + ' 0');
     off.setAttribute('dx', (-40 * Math.min(1, p * 1.6)).toFixed(1));
     colorEl.style.opacity = Math.max(0, 1 - p / 0.7).toFixed(3);
-    if (p < 1) requestAnimationFrame(step); else done(true);
+    if (p < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
+  };
+  /* phone, from the reference's phone recording (20 fps): the picture's bottom edge rises up the screen,
+     then the picture shrinks toward the top strip while the colour turns into dots from the bottom up */
+  const phoneStep = (now, p) => {
+    const a = ease(Math.min(1, p / 0.5));                    // bottom edge rises
+    const g = ease(Math.max(0, (p - 0.3) / 0.7));            // shrink + slide into the strip
+    const S = lerp(S0, S1, g), Tx = lerp(T0x, T1x, g), Ty = lerp(T0y, T1y, g);
+    tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
+    const mid = { L: 0, R: vw, T: 0, B: lerp(vh, vh * 0.6, a) };
+    const L = lerp(mid.L, box.L, g), R = lerp(mid.R, box.L + box.W, g), T = lerp(mid.T, box.T, g), Bo = lerp(mid.B, box.T + box.H, g);
+    stage.style.clipPath = `inset(${T}px ${vw - R}px ${vh - Bo}px ${L}px)`;
+    // colour -> dots, a soft line sweeping from the box's bottom to its top (in the layer's own coordinates)
+    const w = ease(Math.min(1, Math.max(0, (p - 0.3) / 0.5)));
+    const lineY = lerp(Bo + 60, T - 20, w);
+    colorEl.style.setProperty('--hb', ((lineY - Ty) / S) + 'px');
+    if (p < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true);
   };
   requestAnimationFrame(step);
 });
@@ -1373,7 +1391,7 @@ window.__restoreMorph = () => {
   window.__ptFreeze = false;
   const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
   stage.style.clipPath = ''; tilt.style.removeProperty('transform'); tilt.style.transformOrigin = '';
-  colorEl.style.filter = ''; colorEl.style.opacity = ''; cv.style.opacity = ''; cv.style.transition = '';
+  colorEl.style.filter = ''; colorEl.style.opacity = ''; colorEl.style.removeProperty('--hb'); cv.style.opacity = ''; cv.style.transition = '';
   if (glReady) { gl.useProgram(glProg); gl.uniform1f(glU.uSplit, Math.floor(splitX())); glDraw(performance.now()); if (!raf) render(); }
 };
 img.onload = build; img.src = PHOTO;

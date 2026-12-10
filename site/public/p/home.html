@@ -939,16 +939,16 @@ window.HOME = {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const cam = new THREE.Camera(), scene = new THREE.Scene();
   const U = { uImg: { value: null }, uCover: { value: [1, 1, 0, 0] }, uGray: { value: playIntro ? 0 : 1 }, uColor: { value: playIntro ? 0 : 1 },
-              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 }, uShift: { value: [0, 0] }, uTv: { value: [0, 0, 0] }, uBand: { value: [0, 0] } };
+              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 }, uShift: { value: [0, 0] }, uTv: { value: [0, 0, 0] }, uBand: { value: [0, 0] }, uZoom: { value: 1 } };
   const vert = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
   // the photo: dark → grainy black and white → colour bleeding in with a sideways smear
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false, vertexShader: vert,
     fragmentShader: `precision highp float;
-uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform vec2 uShift; uniform vec3 uTv; uniform vec2 uBand; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
+uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform vec2 uShift; uniform vec3 uTv; uniform vec2 uBand; uniform float uZoom; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
-  vec2 t = (uv + uShift) * uCover.xy + uCover.zw;                       // cover the screen (uShift: the drift against the mouse)
+  vec2 t = ((uv - .5) / uZoom + .5 + uShift) * uCover.xy + uCover.zw;                       // cover the screen (uShift: the drift against the mouse)
   t.x = 1. - abs(1. - abs(t.x));                                         // mirrored past the photo's sides (very wide screens)
   vec3 c = texture(uImg, t).rgb;
   float band = uTv.z > 0. ? step(uBand.x, uv.y) * step(uv.y, uBand.x + uBand.y) : 0.;   // a rare TV glitch: one strip slips
@@ -1136,7 +1136,7 @@ void main(){
       BU.uR.value = Math.max(36, innerWidth * .034); acc += dt * .24 * 255; const lv = Math.floor(acc); acc -= lv; BU.uFall.value = lv / 255;   // whole 8-bit steps, any refresh rate BU.uOn.value = 0;
       if (aim && tip) {
         const k = 1 - Math.pow(.00002, dt), nx = tip.x + (aim.x - tip.x) * k, ny = tip.y + (aim.y - tip.y) * k;
-        if (Math.hypot(nx - tip.x, ny - tip.y) > .3) { BU.uA.value = [tip.x, tip.y]; BU.uB.value = [nx, ny]; BU.uOn.value = 1; life = 3.2; }
+        if (Math.hypot(nx - tip.x, ny - tip.y) > .3) { BU.uA.value = [tip.x, tip.y]; BU.uB.value = [nx, ny]; BU.uOn.value = 1; life = 4.6; }
         tip.x = nx; tip.y = ny;
       }
       BU.uPrev.value = rA.texture;
@@ -1181,6 +1181,17 @@ void main(){
     U.uShift.value = [-pcx * .012 + jx, -pcy * .012 + jy];
     need = true;
   });
+  // the Home <-> Portfolio move zooms Home from the inside (the photo and the words), so no frame edge shows
+  const zEls = [document.querySelector('.words'), document.querySelector('.name')];
+  window.__homeZoom = z => {
+    U.uZoom.value = z; need = true;
+    zEls.forEach(el => {
+      if (!el) return;
+      if (z === 1) { el.style.transform = ''; el.style.transformOrigin = ''; return; }
+      el.style.transformOrigin = `${innerWidth / 2 - el.offsetLeft}px ${innerHeight / 2 - el.offsetTop}px`;
+      el.style.transform = `scale(${z})`;
+    });
+  };
   { const w0 = window.__shellWake; if (w0) window.__shellWake = () => { w0(); need = true; }; }   // coming back on screen: draw at once
   function finish() {
     busy = false; need = true; U.uDone.value = 1;

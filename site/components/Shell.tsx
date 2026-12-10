@@ -166,19 +166,21 @@ export default function Shell() {
         const out = fwd ? { s: .92, b: 7, d: 380 } : { s: 2.1, b: 16, d: 560 }
         const inn = fwd ? { s: 1.9, b: 14, d: 640, at: 300 } : { s: .86, b: 10, d: 720, at: 430 }
         const t0 = performance.now(), oe = o?.el, ne = f.el
+        const hw = (fwd ? win('home') : w) as any          // Home zooms itself from the inside: no iframe edge ever shows
+        const scaleEl = (el: HTMLIFrameElement, isHome: boolean, z: number) => { if (isHome && hw?.__homeZoom) hw.__homeZoom(z); else el.style.transform = z === 1 ? '' : `scale(${z})` }
         ne.style.opacity = '0'
         const step = (now: number) => {
           const t = now - t0
           if (oe) {   // the screen we leave: eases in, keeps going under the new one
             const p = Math.min(1, t / out.d), e = fwd ? ease(p * .5) * 2 : p * p * (1.6 - .6 * p)   // back: the cards visibly rush at you
-            oe.style.transform = `scale(${1 + (out.s - 1) * e})`; oe.style.filter = `blur(${(out.b * e).toFixed(2)}px)`
+            scaleEl(oe, fwd, 1 + (out.s - 1) * e); oe.style.filter = `blur(${(out.b * e).toFixed(2)}px)`
           }
           const q = Math.max(0, t - inn.at), p2 = Math.min(1, q / inn.d), e2 = 1 - Math.pow(1 - p2, 3.2)
           ne.style.opacity = String(Math.min(1, q / (fwd ? 110 : 170)))
-          ne.style.transform = `scale(${inn.s + (1 - inn.s) * e2})`
+          scaleEl(ne, !fwd, p2 < 1 ? inn.s + (1 - inn.s) * e2 : 1)
           ne.style.filter = p2 < 1 ? `blur(${(inn.b * Math.pow(1 - e2, 1.4)).toFixed(2)}px)` : ''
           if (p2 < 1) requestAnimationFrame(step)
-          else { ne.style.transform = ''; ne.style.filter = ''; ne.style.opacity = '1'; if (oe) { oe.style.transform = ''; oe.style.filter = '' } }
+          else { scaleEl(ne, !fwd, 1); ne.style.filter = ''; ne.style.opacity = '1'; if (oe) { scaleEl(oe, fwd, 1); oe.style.filter = '' } }
         }
         requestAnimationFrame(step)
         show(k, { hash, holdOld: inn.at + inn.d + 40 })

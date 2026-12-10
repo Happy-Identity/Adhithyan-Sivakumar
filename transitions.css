@@ -31,8 +31,8 @@ html.pt-showing .topbar { visibility: hidden; }   /* the ready page shows its ow
 html.pt-from-contact .stage { visibility: hidden; }
 html.pt-from-contact .hero h1, html.pt-from-contact .hero p { opacity: 0; }
 /* Contacts, leaving for About: the frame, corners and form fade while the links blob away */
-html.pt-leave .framed.portrait { border-color: transparent; transition: border-color .2s ease; }
-html.pt-leave .framed.portrait > .cross, html.pt-leave .form, html.pt-leave .footer, html.pt-leave .meta { opacity: 0; transition: opacity .2s ease; }
+html.pt-leave .framed.portrait { border-color: transparent; transition: border-color .35s ease; }
+html.pt-leave .framed.portrait > .cross, html.pt-leave .form, html.pt-leave .footer, html.pt-leave .meta { opacity: 0; transition: opacity .35s ease; }
 
 /* Contacts, arriving from About: everything but the portrait waits, then comes in */
 html.pt-arrive .framed.portrait { border-color: transparent; transition: border-color .35s ease; }

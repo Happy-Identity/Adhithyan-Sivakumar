@@ -1365,7 +1365,7 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   tilt.style.transformOrigin = '0 0';
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = (rev ? (phone ? 900 : 700) : (phone ? 820 : 760)) * (window.__ptSlow || 1), t0 = performance.now();
+  const dur = (rev ? (phone ? 1350 : 1150) : (phone ? 1250 : 1200)) * (window.__ptSlow || 1), t0 = performance.now();
   const step = now => {
     const tt = window.__ptP != null ? window.__ptP : Math.min(1, (now - t0) / dur), p = rev ? 1 - tt : tt, e = ease(p);   // __ptP: test hook to hold a frame; rev plays it backwards
     if (rev && !phone) return revStep(now, tt);

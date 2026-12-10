@@ -1008,7 +1008,7 @@ const light2d = document.createElement('canvas'), dark2d = document.createElemen
 const U = {
   uPhoto: { value: null }, uMask: { value: null }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uImg: { value: [0, 0, 1, 1] },
   uSplit: { value: 0 }, uT: { value: 0 }, uFade: { value: 0 }, uClip: { value: [-1e5, -1e5, 1e5, 1e5] },
-  uPhone: { value: 0 }, uHB: { value: 1e5 }, uColorO: { value: 1 }, uDotsO: { value: 1 }, uMaskSize: { value: [1, 1] }, uBrush: { value: 0 },
+  uPhone: { value: 0 }, uSmooth: { value: 0 }, uStreak: { value: 0 }, uEye: { value: [0, 0, 1] }, uHB: { value: 1e5 }, uColorO: { value: 1 }, uDotsO: { value: 1 }, uMaskSize: { value: [1, 1] }, uBrush: { value: 0 },
 };
 window.__aboutU = U;
 let three = null, glReady = false, maskTex = null, maskData = null;
@@ -1022,7 +1022,8 @@ if (window.THREE) try {
     fragmentShader: `precision highp float; precision highp int;
 uniform sampler2D uPhoto, uMask;
 uniform vec2 uRes, uMaskSize; uniform vec4 uImg, uClip;
-uniform float uDpr, uSplit, uT, uFade, uPhone, uHB, uColorO, uDotsO, uBrush;
+uniform float uDpr, uSplit, uT, uFade, uPhone, uHB, uColorO, uDotsO, uBrush, uSmooth, uStreak;
+uniform vec3 uEye;   // eyes centre and eye distance, in layer CSS px
 out vec4 o;
 uint pcg(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v.x; }
@@ -1062,6 +1063,27 @@ void main(){
     col = mix(col, photo, ca);
   } else if (css.x < uSplit) col = mix(inImg ? photo : P, gD, a);          // colour side: the brush lays dark grain
   else col = mix(gL, gD, 1. - (1. - a) * (1. - .85 * a));                // dotted side: the brush darkens the grain
+  if (uSmooth > 0. && (uPhone > .5 || css.x >= uSplit))                    // the page move: the dots smooth out into a plain grey photo
+    col = mix(col, mix(P, vec3(118., 109., 97.) / 255., clamp(kL * 1.05, 0., 1.)), uSmooth);
+  if (uStreak > 0.) {                       // the page move: the colour dragged off to the left as dark streaks
+    float x0 = uEye.x - 3.0 * uEye.z, x1 = uEye.x - 1.55 * uEye.z;
+    if (css.x > x0 && css.x < x1) {
+      float fr = (css.x - x0) / (x1 - x0);
+      vec3 sc = vec3(0.); float sl = 0.;
+      for (int r = -2; r <= 2; r++) {       // a few rows together: broad, soft bands rather than single lines
+        vec3 bc = vec3(1.); float bl = 1.;
+        for (int i = 0; i < 5; i++) {       // the darkest colour along the row at the face's left edge (hair, skin)
+          vec2 su = (vec2(uEye.x - (1.5 - .15 * float(i)) * uEye.z, css.y + float(r) * uEye.z * .025) - uImg.xy) / uImg.zw;
+          vec3 c = texture(uPhoto, clamp(su, 0., 1.)).rgb; float cl = dot(c, vec3(.299, .587, .114));
+          if (cl < bl) { bl = cl; bc = c; }
+        }
+        sc += bc / 5.; sl += bl / 5.;
+      }
+      float j = .85 + .3 * sin(css.y / uEye.z * 9.) * sin(css.y / uEye.z * 3.1 + 1.7);
+      float sa = clamp((1.15 - sl) * 1.9 * j - pow(fr, 1.3) * 1.6, 0., 1.) * uStreak;
+      col = mix(col, sc, sa);
+    }
+  }
   o = vec4(col, 1.);
 }`,
   });
@@ -1173,6 +1195,7 @@ function build() {
   if (three) {   // upload the photo once; the shader does the rest every frame
     if (!U.uPhoto.value) { const t = new THREE.Texture(img); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; U.uPhoto.value = t; }
     U.uRes.value = [W, H]; U.uDpr.value = dpr; U.uImg.value = [cx, cy, cw, ch];
+    U.uEye.value = [cx + window.__face.ex * sc, cy + window.__face.ey * sc, window.__face.ed * sc];
     U.uSplit.value = splitX(); U.uFade.value = textFade ? 1 : 0; U.uPhone.value = phone ? 1 : 0;
     U.uDotsO.value = phone ? 0.34 : 1; U.uHB.value = innerHeight;
     glDraw(performance.now()); glReady = true;
@@ -1347,6 +1370,7 @@ const smearF = (() => {
   document.body.appendChild(sv);
   return sv.querySelector('filter');
 })();
+window.__ptSmooth = (on, d) => { if (!three) return; if (window.gsap) gsap.to(U.uSmooth, { value: on ? 1 : 0, duration: d || 0.18, ease: 'power1.out' }); else U.uSmooth.value = on ? 1 : 0; };
 window.__morphToContact = (opt = {}) => new Promise(done => {
   const map = window.__aboutMap, box = opt.box || contactBox, rev = !!opt.reverse;
   if (!map || !box || Math.abs(box.vw - innerWidth) > 2 || Math.abs(box.vh - innerHeight) > 2 || scrollY > innerHeight * 0.5) return done(false);
@@ -1377,7 +1401,7 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
   tilt.style.transformOrigin = '0 0';
   const ease = t => 1 - Math.pow(1 - t, 4);   // GSAP power4.out: a quick start and a long soft settle, as in the reference
   const lerp = (a, b, t) => a + (b - a) * t;
-  const dur = (phone ? 1100 : 1500) * (window.__ptSlow || 1), t0 = performance.now();
+  const dur = (phone ? 1100 : (rev ? 900 : 700)) * (window.__ptSlow || 1), t0 = performance.now();
   let viaG = false;
   window.__lenis && window.__lenis.stop();
   const step = now => {
@@ -1388,27 +1412,29 @@ window.__morphToContact = (opt = {}) => new Promise(done => {
       U.uSplit.value = sp;
       return phoneStep(now, p, tt);
     }
-    /* About -> Contacts (Contacts -> About plays exactly the same thing backwards):
-       1. the black-and-white side spreads over the whole picture,
-       2. the picture slides so the face sits in the centre of the screen,
-       3. it is cropped down to the rectangle, staying in the centre,
-       4. the rectangle moves to its place on Contacts.
-       Each part eases in and out, so one flows into the next without a jolt. */
+    /* About -> Contacts, frame by frame from the reference recording (Contacts -> About plays it backwards):
+       (A) the picture is cut to a box and the colour/grey edge moves a little left;
+       (B) a smaller box: the face all grey, the colour left behind on its left as dark streaks;
+       (C) the streaks thin out and go; (D) the box shrinks fast into the Contacts strip. */
     const seg = (x0, x1) => Math.min(1, Math.max(0, (p - x0) / (x1 - x0)));
-    const io = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;          // power2.inOut
-    const W1 = io(seg(0, 0.26)), Ce = io(seg(0.16, 0.46)), Cr = io(seg(0.44, 0.76)), Mv = io(seg(0.72, 1));
-    const sp = lerp(split0, -12, W1);
-    U.uSplit.value = sp;
-    const Fc = window.__face, eu = map.cx + Fc.ex * map.sc, ev = map.cy + Fc.ey * map.sc;    // the eyes, in layer coords
-    const E0x = T0x + S0 * eu, E0y = T0y + S0 * ev;                 // where the eyes are on About
-    const E2x = T1x + S1 * eu, E2y = T1y + S1 * ev;                 // where they end, in the Contacts strip
-    const Cx = vw / 2, Cy = vh / 2;                                  // the centre of the screen
-    const Ex = E0x + (Cx - E0x) * Ce + (E2x - Cx) * Mv, Ey = E0y + (Cy - E0y) * Ce + (E2y - Cy) * Mv;
-    const S = lerp(S0, S1, Cr), Tx = Ex - S * eu, Ty = Ey - S * ev;
+    const A = ease(seg(0, 0.14)), Bm = ease(seg(0.14, 0.22)), D = ease(seg(0.4, 0.86));
+    const Fc = window.__face, eu = map.cx + Fc.ex * map.sc, ev = map.cy + Fc.ey * map.sc;   // eyes in layer coords
+    // (B): the face at ~70 %, eyes a little up and right; (D): from there into the strip
+    const Sm = S0 * 0.68, Tmx = T0x + S0 * eu + vw * 0.04 - Sm * eu, Tmy = T0y + S0 * ev - vh * 0.08 - Sm * ev;
+    const Sa = lerp(S0, Sm, Bm), Tax = lerp(T0x, Tmx, Bm), Tay = lerp(T0y, Tmy, Bm);
+    const S = lerp(Sa, S1, D), Tx = lerp(Tax, T1x, D), Ty = lerp(Tay, T1y, D);
     tilt.style.setProperty('transform', `translate(${Tx}px, ${Ty}px) scale(${S})`, 'important');
-    // the rectangle, kept around the eyes: the full screen closes in to it
-    const L = lerp(0, Ex + (box.L - E2x), Cr), R = lerp(vw, Ex + (box.L + box.W - E2x), Cr);
-    const T = lerp(0, Ey + (box.T - E2y), Cr), Bo = lerp(vh, Ey + (box.T + box.H - E2y), Cr);
+    const pad = 1 - ease(seg(0.3, 0.44));                      // room on the face's left for the streaks
+    const sx = u => Tx + S * (map.cx + u * map.sc), sy = v => Ty + S * (map.cy + v * map.sc);
+    const f = { L: sx(Fc.ex - (1.5 + 1.5 * pad) * Fc.ed), R: sx(Fc.ex + 1.6 * Fc.ed), T: sy(Fc.ey - 1.45 * Fc.ed), B: sy(Fc.ey + 1.65 * Fc.ed) };
+    const big = { L: vw * 0.05, R: vw, T: vh * 0.08, B: vh * 0.92 };
+    const c0 = { L: lerp(0, big.L, A), R: vw, T: lerp(0, big.T, A), B: lerp(vh, big.B, A) };
+    const c1 = { L: lerp(c0.L, f.L, Bm), R: lerp(c0.R, f.R, Bm), T: lerp(c0.T, f.T, Bm), B: lerp(c0.B, f.B, Bm) };
+    const L = lerp(c1.L, box.L, D), R = lerp(c1.R, box.L + box.W, D), T = lerp(c1.T, box.T, D), Bo = lerp(c1.B, box.T + box.H, D);
+    const sp = Bm > 0 ? lerp(split0 - 0.25 * Fc.ed * map.sc * A, -12, Bm) : split0 - 0.25 * Fc.ed * map.sc * A;
+    U.uSplit.value = sp;
+    U.uStreak.value = Bm * (1 - ease(seg(0.3, 0.44)));
+    U.uSmooth.value = (1 - ease(seg(0.62, 0.95))) * (rev ? ease(seg(0.02, 0.16)) : 1);   // grey photo during the move, dots at both ends
     clipTo(L, T, R, Bo, Tx, Ty, S);
     if (!viaG) { if (tt < 1 || window.__ptP != null) requestAnimationFrame(step); else done(true); }
   };
@@ -1450,7 +1476,7 @@ window.__restoreMorph = () => {
   const stage = document.querySelector('.stage'), tilt = document.querySelector('.stage-tilt');
   stage.style.clipPath = ''; tilt.style.removeProperty('transform'); tilt.style.transformOrigin = '';
   window.__lenis && window.__lenis.start();
-  U.uClip.value = [-1e5, -1e5, 1e5, 1e5]; U.uSplit.value = splitX(); U.uDotsO.value = innerWidth < 810 ? 0.34 : 1;
+  U.uClip.value = [-1e5, -1e5, 1e5, 1e5]; U.uSplit.value = splitX(); U.uSmooth.value = 0; U.uStreak.value = 0; U.uDotsO.value = innerWidth < 810 ? 0.34 : 1;
   if (innerWidth < 810) { const hb = document.querySelector('.hero').getBoundingClientRect().bottom; U.uHB.value = Math.max(0, hb); }
   glDraw(performance.now());
 };

@@ -175,12 +175,13 @@
       const fw = shell.win(keyOf(to), 'embed');
       if (here === 'about.html' && to === 'index.html' && window.__morphToContact && fw && fw.__ptArrive && scrollY < innerHeight * 0.5) {
         shell.wake('index');                                    // Contacts starts drawing underneath, out of sight
-        els.forEach((el, i) => inkOut(el, i * 10, 220));        // the reference blobs the text away in ~0.2 s
+        if (window.__ptSmooth) window.__ptSmooth(true, 0.18);   // reference: the dots first smooth out into a grey photo
+        els.forEach((el, i) => inkOut(el, 120 + i * 8, 200));   // then the text blobs away (~0.2 s)
         setTimeout(() => window.__morphToContact({ box: boxIn(fw) || undefined }).then(ok => {
           if (!ok) { leaving = false; return go(); }
           fw.__ptArrive();                                      // the strip is now exactly where Contacts has it
           shell.show('index');
-        }), 190);
+        }), 330);
         return;
       }
       if (here === 'index.html' && to === 'about.html' && fw && fw.__ptEnter) {

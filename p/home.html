@@ -801,11 +801,11 @@ body:not(.about) { padding-top: 0; }
   .words .w3 { flex-basis: 100%; text-align: right; }
 }
 </style>
-<link rel="stylesheet" href="transitions.css?v=mxhwr0xd">
-<script src="transitions.js?v=mxhwr0xd"></script>
-<script src="vendor/gsap.min.js?v=mxhwr0xd"></script>
-<script src="vendor/three.min.js?v=mxhwr0xd"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhwr0xd">
+<link rel="stylesheet" href="transitions.css?v=mxhx9eu7">
+<script src="transitions.js?v=mxhx9eu7"></script>
+<script src="vendor/gsap.min.js?v=mxhx9eu7"></script>
+<script src="vendor/three.min.js?v=mxhx9eu7"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhx9eu7">
 </head>
 <body class="home intro">
 <header class="topbar">
@@ -903,8 +903,9 @@ window.HOME = {
   if (H0.words) document.querySelector('.words').setAttribute('aria-label', H0.words.join(' '));
   if (H0.foot != null) document.querySelector('.foot span').textContent = H0.foot;
   const qs = new URLSearchParams(location.search);
-  let seen = false; try { seen = !!sessionStorage.getItem('home-intro'); } catch (e) {}
-  const playIntro = !reduce && !seen && !qs.has('hidden');
+  // the intro plays every time Home is opened or reloaded (not when Home was loaded quietly in the background
+  // for a page move — then it is already finished when it comes on screen)
+  const playIntro = !reduce && !qs.has('hidden');
 
   // ink blobs (the same effect as the rest of the site)
   const svgNS = 'http://www.w3.org/2000/svg', defs = document.createElementNS(svgNS, 'svg'); let fid = 0;
@@ -1221,7 +1222,7 @@ void main(){
   }
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxhwr0xd"></script>
-<script src="smooth.js?v=mxhwr0xd"></script>
+<script src="vendor/lenis.min.js?v=mxhx9eu7"></script>
+<script src="smooth.js?v=mxhx9eu7"></script>
 </body>
 </html>

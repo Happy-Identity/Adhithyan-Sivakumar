@@ -108,19 +108,14 @@ body.is-open .panel { transform: none; }
 .facts dt { color: var(--ink-muted); }
 .facts dd { margin: 0; color: var(--ink); }
 .sample-note { margin-top: 40px; font-size: 12px; color: var(--ink-muted); }
-/* phone: floating "All projects" and "Watch film" pills (with a round film bubble), as on the reference */
+/* phone: a floating "All projects" pill, as on the reference */
 .pills { display: none; }
 .pill { position: fixed; z-index: 12; bottom: 12px; height: 30px; padding: 0 13px; border-radius: 15px; display: inline-flex; align-items: center; gap: 9px;
   background: rgba(225, 214, 190, .94); color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: -0.02em; text-decoration: none;
   box-shadow: 0 4px 16px rgba(20, 12, 6, .25); opacity: 0; transform: translateY(12px); transition: opacity .45s ease .5s, transform .6s cubic-bezier(.22,1,.36,1) .5s; pointer-events: none; }
 .pill svg { width: 14px; height: 11px; }
 .pill.back2 { left: 12px; }
-.pill.film { right: 12px; padding-left: 11px; gap: 6px; }
-.pill.film i { width: 0; height: 0; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
-.bubble { position: fixed; z-index: 11; right: 14px; bottom: 30px; width: 74px; height: 74px; border-radius: 50%; overflow: hidden; background: #2a1e14;
-  box-shadow: 0 6px 20px rgba(20, 12, 6, .3); opacity: 0; transform: scale(.6); transition: opacity .45s ease .6s, transform .6s cubic-bezier(.22,1,.36,1) .6s; pointer-events: none; }
-.bubble video { width: 100%; height: 100%; object-fit: cover; display: block; }
-body.is-open .pill, body.is-open .bubble { opacity: 1; transform: none; pointer-events: auto; }
+body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 .js .ink.pre { opacity: 0; }
 
 /* TV frame */
@@ -216,8 +211,6 @@ body.is-open .pill, body.is-open .bubble { opacity: 1; transform: none; pointer-
   <div class="panel-media"></div>
   <div class="pills">
     <a class="pill back2" href="portfolio.html"><svg viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 6H2M6.5 1.5 2 6l4.5 4.5"/></svg>All projects</a>
-    <div class="bubble" aria-hidden="true"></div>
-    <button class="pill film" type="button"><i></i>Watch film</button>
   </div>
   <p class="sample-note">Sample project — replace with Adhi's real work.</p>
 </aside>
@@ -690,7 +683,6 @@ function fill(pi) {
   imgs.splice(1, 0, '<video src="work/' + p.slug + '.mp4" muted loop playsinline autoplay aria-label="' + p.title + ' — film (sample)"></video>');
   media.innerHTML = imgs.join('');
   panel.querySelector('.panel-media').innerHTML = imgs.join('');
-  panel.querySelector('.bubble').innerHTML = '<video src="work/' + p.slug + '.mp4" muted loop playsinline autoplay></video>';
   panel.querySelector('.count').textContent = String(pi + 1).padStart(2, '0') + ' / ' + String(PROJECTS.length).padStart(2, '0');
   panel.querySelector('h1').textContent = p.title;
   panel.querySelector('h2 .m').textContent = p.sub1;
@@ -763,9 +755,7 @@ function animOthers(to, dur) {
 }
 $('.back').addEventListener('click', e => { e.preventDefault(); closeProject(); });
 $('.pill.back2').addEventListener('click', e => { e.preventDefault(); closeProject(); });
-const toFilm = () => { const v = panel.querySelector('.panel-media video'); if (!v) return; panel.scrollTo({ top: v.offsetTop - 70, behavior: reduce ? 'auto' : 'smooth' }); v.muted = false; v.play().catch(() => { v.muted = true; v.play(); }); };
-$('.pill.film').addEventListener('click', toFilm);
-$('.bubble').addEventListener('click', toFilm);
+
 
 /* ---------- start ---------- */
 if (!gl || !compile()) {

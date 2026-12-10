@@ -801,11 +801,11 @@ body:not(.about) { padding-top: 0; }
   .words .w3 { flex-basis: 100%; text-align: right; }
 }
 </style>
-<link rel="stylesheet" href="transitions.css?v=mxhv5dp8">
-<script src="transitions.js?v=mxhv5dp8"></script>
-<script src="vendor/gsap.min.js?v=mxhv5dp8"></script>
-<script src="vendor/three.min.js?v=mxhv5dp8"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhv5dp8">
+<link rel="stylesheet" href="transitions.css?v=mxhvaeb4">
+<script src="transitions.js?v=mxhvaeb4"></script>
+<script src="vendor/gsap.min.js?v=mxhvaeb4"></script>
+<script src="vendor/three.min.js?v=mxhvaeb4"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhvaeb4">
 </head>
 <body class="home intro">
 <header class="topbar">
@@ -993,9 +993,13 @@ void main(){
     float person = smoothstep(.35, .65, pm + wob * .15);
     // the person shows through as a dot picture (reference 23-29): dots are dense where he is lit, sparse in shadow,
     // so the face, eyes and hands stay readable inside the stroke
-    float ln = clamp((dot(c, vec3(.299, .587, .114)) - .07) / .3, 0., 1.);
-    float sp = step(1. - (.04 + .86 * pow(ln, 1.1)), h(floor(gl_FragCoord.xy / max(1., uCell / 4. * 1.4))));
-    vec3 stat = mix(vec3(.15, .155, .165), vec3(.64, .66, .68), sp);
+    float lc = dot(c, vec3(.299, .587, .114)), lm = 0.;
+    for (int i = 0; i < 6; i++) { float an = float(i) * 1.047; lm += dot(texture(uImg, t + vec2(cos(an), sin(an) * 1.5) * .008).rgb, vec3(.299, .587, .114)); }
+    lm /= 6.;
+    float ln = clamp((lc + (lc - lm) * 1.8 - .08) / .24, 0., 1.);     // stretched and sharpened, so eyes, nose and mouth read
+    ln = pow(ln, .75);
+    float sp = step(1. - (.03 + .92 * ln), h(floor(gl_FragCoord.xy / max(1., uCell / 4.))));
+    vec3 stat = mix(vec3(.14, .145, .155) + ln * .08, vec3(.72, .74, .76), sp);
     vec3 charcoal = vec3(.15, .155, .165);
     col = mix(col, mix(charcoal, stat, person), a * .97);
   }
@@ -1156,7 +1160,7 @@ void main(){
   }
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxhv5dp8"></script>
-<script src="smooth.js?v=mxhv5dp8"></script>
+<script src="vendor/lenis.min.js?v=mxhvaeb4"></script>
+<script src="smooth.js?v=mxhvaeb4"></script>
 </body>
 </html>

@@ -163,18 +163,18 @@ export default function Shell() {
         // same move in reverse: Portfolio rushes toward you, Home comes in slightly small and grows to fit.
         const fwd = from === 'home'
         const ease = (t: number) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-        const out = fwd ? { s: .92, b: 7, d: 380 } : { s: 1.9, b: 14, d: 430 }
-        const inn = fwd ? { s: 1.9, b: 14, d: 640, at: 300 } : { s: .92, b: 8, d: 680, at: 330 }
+        const out = fwd ? { s: .92, b: 7, d: 380 } : { s: 2.1, b: 16, d: 560 }
+        const inn = fwd ? { s: 1.9, b: 14, d: 640, at: 300 } : { s: .86, b: 10, d: 720, at: 430 }
         const t0 = performance.now(), oe = o?.el, ne = f.el
         ne.style.opacity = '0'
         const step = (now: number) => {
           const t = now - t0
           if (oe) {   // the screen we leave: eases in, keeps going under the new one
-            const p = Math.min(1, t / out.d), e = fwd ? ease(p * .5) * 2 : p * p * p
+            const p = Math.min(1, t / out.d), e = fwd ? ease(p * .5) * 2 : p * p * (1.6 - .6 * p)   // back: the cards visibly rush at you
             oe.style.transform = `scale(${1 + (out.s - 1) * e})`; oe.style.filter = `blur(${(out.b * e).toFixed(2)}px)`
           }
           const q = Math.max(0, t - inn.at), p2 = Math.min(1, q / inn.d), e2 = 1 - Math.pow(1 - p2, 3.2)
-          ne.style.opacity = String(Math.min(1, q / 110))
+          ne.style.opacity = String(Math.min(1, q / (fwd ? 110 : 170)))
           ne.style.transform = `scale(${inn.s + (1 - inn.s) * e2})`
           ne.style.filter = p2 < 1 ? `blur(${(inn.b * Math.pow(1 - e2, 1.4)).toFixed(2)}px)` : ''
           if (p2 < 1) requestAnimationFrame(step)

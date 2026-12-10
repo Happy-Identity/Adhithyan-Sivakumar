@@ -801,11 +801,11 @@ body:not(.about) { padding-top: 0; }
   .words .w3 { flex-basis: 100%; text-align: right; }
 }
 </style>
-<link rel="stylesheet" href="transitions.css?v=mxhvmmu2">
-<script src="transitions.js?v=mxhvmmu2"></script>
-<script src="vendor/gsap.min.js?v=mxhvmmu2"></script>
-<script src="vendor/three.min.js?v=mxhvmmu2"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhvmmu2">
+<link rel="stylesheet" href="transitions.css?v=mxhvumvb">
+<script src="transitions.js?v=mxhvumvb"></script>
+<script src="vendor/gsap.min.js?v=mxhvumvb"></script>
+<script src="vendor/three.min.js?v=mxhvumvb"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhvumvb">
 </head>
 <body class="home intro">
 <header class="topbar">
@@ -939,16 +939,16 @@ window.HOME = {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const cam = new THREE.Camera(), scene = new THREE.Scene();
   const U = { uImg: { value: null }, uCover: { value: [1, 1, 0, 0] }, uGray: { value: playIntro ? 0 : 1 }, uColor: { value: playIntro ? 0 : 1 },
-              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 } };
+              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 }, uShift: { value: [0, 0] } };
   const vert = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
   // the photo: dark → grainy black and white → colour bleeding in with a sideways smear
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false, vertexShader: vert,
     fragmentShader: `precision highp float;
-uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
+uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform vec2 uShift; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
-  vec2 t = uv * uCover.xy + uCover.zw;                                   // cover the screen
+  vec2 t = (uv + uShift) * uCover.xy + uCover.zw;                       // cover the screen (uShift: the drift against the mouse)
   t.x = 1. - abs(1. - abs(t.x));                                         // mirrored past the photo's sides (very wide screens)
   vec3 c = texture(uImg, t).rgb;
   float l = 0.;                                                          // a soft, slightly blurred black-and-white picture
@@ -997,10 +997,14 @@ void main(){
     float lc = dot(c, vec3(.299, .587, .114)), lm = 0.;
     for (int i = 0; i < 6; i++) { float an = float(i) * 1.047; lm += dot(texture(uImg, t + vec2(cos(an), sin(an) * 1.5) * .008).rgb, vec3(.299, .587, .114)); }
     lm /= 6.;
-    float ln = clamp((lc + (lc - lm) * 1.8 - .08) / .24, 0., 1.);     // stretched and sharpened, so eyes, nose and mouth read
-    ln = pow(ln, .75);
-    float sp = step(1. - (.03 + .92 * ln), h(floor(gl_FragCoord.xy / max(1., uCell / 4.))));
-    vec3 stat = mix(vec3(.14, .145, .155) + ln * .08, vec3(.72, .74, .76), sp);
+    float ln = clamp((lc + (lc - lm) * 1.8 - .06) / .3, 0., 1.);      // stretched and sharpened, so eyes, nose and mouth read
+    // the About page's dot portrait: dark brown grain on beige paper, denser where he is darker, soft 2-3 px clumps
+    float kd = clamp((1. - ln) * 1.1 - .04, 0., 1.);
+    vec2 gp = floor(gl_FragCoord.xy / max(1., uCell / 4.)), ck = vec2(floor(uClock * 5.));
+    float nz = (h(gp + ck) + h(floor(gp / 2.) + 31. + ck) + h(floor((gp + 1.) / 2.) + 77. + ck)) / 3.;
+    float vv = kd < .03 ? 0. : clamp(kd + (nz - .5) * 1.1 * min(1., kd * 4.), 0., 1.);
+    vec3 paper = vec3(216., 204., 178.) / 255.;
+    vec3 stat = mix(paper, vec3(96., 89., 80.) / 255., vv);
     vec3 charcoal = vec3(.15, .155, .165);
     col = mix(col, mix(charcoal, stat, person), a * .97);
   }
@@ -1055,7 +1059,8 @@ void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d
       const FIT = H0.fit || .74;
       if (sy < FIT) { sy = FIT; sx = sy * sa / ia; }
       const top = Math.min(Math.max(H0.focusY != null ? H0.focusY - sy / 2 : .58 - sy / 2, 0), 1 - sy);
-      U.uCover.value = [sx, sy, (1 - sx) * (sx > 1 ? .5 : .62), top];
+      const ox = (1 - sx) * (sx > 1 ? .5 : .62);
+      U.uCover.value = [sx * .97, sy * .97, ox + sx * .015, top + sy * .015];   // 3% spare all round for the drift
     }
   }
   const draw = () => renderer.render(scene, cam);
@@ -1139,6 +1144,23 @@ void main(){
     }, { passive: true });
     document.addEventListener('pointerleave', () => { aim = null; });
   }
+  // ---------- the photo drifts against the mouse, like the About and Contacts portraits ----------
+  let pcx = 0, pcy = 0, ptx = 0, pty = 0, drifting = false;
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduce) {
+    addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      ptx = Math.max(-1, Math.min(1, e.clientX / innerWidth * 2 - 1)); pty = Math.max(-1, Math.min(1, e.clientY / innerHeight * 2 - 1));
+      drifting = true;
+    }, { passive: true });
+    gsap.ticker.add(() => {
+      if (!drifting) return;
+      pcx += (ptx - pcx) * .055; pcy += (pty - pcy) * .055;
+      U.uShift.value = [-pcx * .012, -pcy * .012];
+      need = true;
+      if (Math.abs(ptx - pcx) + Math.abs(pty - pcy) < .0005) drifting = false;
+    });
+  }
+  { const w0 = window.__shellWake; if (w0) window.__shellWake = () => { w0(); need = true; }; }   // coming back on screen: draw at once
   function finish() {
     busy = false; need = true; U.uDone.value = 1;
     document.body.classList.remove('intro');
@@ -1166,7 +1188,7 @@ void main(){
   }
 })();
 </script>
-<script src="vendor/lenis.min.js?v=mxhvmmu2"></script>
-<script src="smooth.js?v=mxhvmmu2"></script>
+<script src="vendor/lenis.min.js?v=mxhvumvb"></script>
+<script src="smooth.js?v=mxhvumvb"></script>
 </body>
 </html>

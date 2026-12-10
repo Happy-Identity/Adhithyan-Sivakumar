@@ -184,10 +184,10 @@ body.is-open .pill { opacity: 1; transform: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="transitions.css?v=mxhpwksp">
-<script src="transitions.js?v=mxhpwksp"></script>
-<script src="vendor/gsap.min.js?v=mxhpwksp"></script>
-<link rel="stylesheet" href="vendor/lenis.css?v=mxhpwksp">
+<link rel="stylesheet" href="transitions.css?v=mxhqibnw">
+<script src="transitions.js?v=mxhqibnw"></script>
+<script src="vendor/gsap.min.js?v=mxhqibnw"></script>
+<link rel="stylesheet" href="vendor/lenis.css?v=mxhqibnw">
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
@@ -450,9 +450,11 @@ function size() {
   // everything hangs from the tabs (not from the screen height), with the reference's spacing:
   // the curl starts ~105px below the tabs, the resting row ~130px below them, the curl is ~70px tall on desktop
   const tabsY = H * 0.122 + 9;
-  G.ye = tabsY + (phone() ? 52 : Math.max(80, colW * 0.21));
+  // phone: the filters take two lines plus the view icons and end at 12.2vh + 74px (see the CSS), so the cards curl away just below them
+  const phoneTabsEnd = H * 0.122 + 74;
+  G.ye = phone() ? phoneTabsEnd + 46 : tabsY + Math.max(80, colW * 0.21);
   G.r = phone() ? 24 : Math.max(46, colW * 0.14);
-  G.top = Math.max(G.ye + 6, tabsY + (phone() ? 86 : Math.max(100, colW * 0.26)));
+  G.top = phone() ? G.ye + 22 : Math.max(G.ye + 6, tabsY + Math.max(100, colW * 0.26));
   G.yb = H * 0.99;
   if (gl) gl.viewport(0, 0, cv.width, cv.height);
   scroll = target = Math.round(target / (PITCH || 1)) * PITCH;
@@ -913,7 +915,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   addEventListener('pointerup', () => cur.classList.remove('is-down'));
 }
 </script>
-<script src="vendor/lenis.min.js?v=mxhpwksp"></script>
-<script src="smooth.js?v=mxhpwksp"></script>
+<script src="vendor/lenis.min.js?v=mxhqibnw"></script>
+<script src="smooth.js?v=mxhqibnw"></script>
 </body>
 </html>

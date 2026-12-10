@@ -450,9 +450,11 @@ function size() {
   // everything hangs from the tabs (not from the screen height), with the reference's spacing:
   // the curl starts ~105px below the tabs, the resting row ~130px below them, the curl is ~70px tall on desktop
   const tabsY = H * 0.122 + 9;
-  G.ye = tabsY + (phone() ? 52 : Math.max(80, colW * 0.21));
+  // phone: the filters take two lines plus the view icons and end at 12.2vh + 74px (see the CSS), so the cards curl away just below them
+  const phoneTabsEnd = H * 0.122 + 74;
+  G.ye = phone() ? phoneTabsEnd + 46 : tabsY + Math.max(80, colW * 0.21);
   G.r = phone() ? 24 : Math.max(46, colW * 0.14);
-  G.top = Math.max(G.ye + 6, tabsY + (phone() ? 86 : Math.max(100, colW * 0.26)));
+  G.top = phone() ? G.ye + 22 : Math.max(G.ye + 6, tabsY + Math.max(100, colW * 0.26));
   G.yb = H * 0.99;
   if (gl) gl.viewport(0, 0, cv.width, cv.height);
   scroll = target = Math.round(target / (PITCH || 1)) * PITCH;

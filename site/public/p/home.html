@@ -939,18 +939,20 @@ window.HOME = {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const cam = new THREE.Camera(), scene = new THREE.Scene();
   const U = { uImg: { value: null }, uCover: { value: [1, 1, 0, 0] }, uGray: { value: playIntro ? 0 : 1 }, uColor: { value: playIntro ? 0 : 1 },
-              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 }, uShift: { value: [0, 0] } };
+              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 2.0 }, uDrift: { value: 0 }, uMask: { value: null }, uMaskOn: { value: 0 }, uCell: { value: 4 }, uClock: { value: 0 }, uPerson: { value: null }, uHasPerson: { value: 0 }, uDone: { value: 0 }, uShift: { value: [0, 0] }, uTv: { value: [0, 0, 0] }, uBand: { value: [0, 0] } };
   const vert = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
   // the photo: dark → grainy black and white → colour bleeding in with a sideways smear
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false, vertexShader: vert,
     fragmentShader: `precision highp float;
-uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform vec2 uShift; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
+uniform sampler2D uImg, uMask, uPerson; uniform vec4 uCover; uniform vec2 uShift; uniform vec3 uTv; uniform vec2 uBand; uniform float uGray, uColor, uSmear, uT, uMaskOn, uCell, uClock, uHasPerson, uDone; uniform vec2 uRes; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
   vec2 t = (uv + uShift) * uCover.xy + uCover.zw;                       // cover the screen (uShift: the drift against the mouse)
   t.x = 1. - abs(1. - abs(t.x));                                         // mirrored past the photo's sides (very wide screens)
   vec3 c = texture(uImg, t).rgb;
+  float band = uTv.z > 0. ? step(uBand.x, uv.y) * step(uv.y, uBand.x + uBand.y) : 0.;   // a rare TV glitch: one strip slips
+  if (band > 0.) { float dx = uTv.z * .006; c = vec3(texture(uImg, t + vec2(dx * 1.6, 0.)).r, texture(uImg, t + vec2(dx, 0.)).g, texture(uImg, t + vec2(dx * .4, 0.)).b); }
   float l = 0.;                                                          // a soft, slightly blurred black-and-white picture
   if (uDone < .5) { for (int i = 0; i < 8; i++) { float a = float(i) * .785; l += dot(texture(uImg, t + vec2(cos(a), sin(a)) * .004).rgb, vec3(.299, .587, .114)); } l /= 8.; }
   else l = dot(c, vec3(.299, .587, .114));
@@ -981,6 +983,12 @@ void main(){
   cc += pow(max(dot(bl, vec3(.299, .587, .114)) - .35, 0.), 1.5) * vec3(1., .86, .64) * bloom;   // the window light blooms
   }
   col = mix(col, cc, smoothstep(0., .55, uColor));   // the grey picture melts into colour, no dip to dark
+  if (uDone > .5) {   // the old-TV feel of the reference: fine moving grain, a little stronger toward the top, never on the words
+    float gy = gl_FragCoord.y / uRes.y;
+    float gn = h(floor(gl_FragCoord.xy / max(1., uCell / 4.)) + uTv.x * vec2(37.1, 91.7)) - .5;
+    col += gn * (.045 + .02 * gy) * (.6 + .4 * dot(col, vec3(.333)));
+    col *= 1. + uTv.y;                                                   // the faint flicker
+  }
   if (uMaskOn > .5) {   // the hover (reference 23-13 video): a wide charcoal stroke with cloudy edges; where it passes
     float f = texture(uMask, gl_FragCoord.xy / uRes).r;   // over the person it shows grainy grey static (the dust picture);
                                                           // it holds, then tears apart into horizontal scraps
@@ -1155,11 +1163,24 @@ void main(){
     gsap.ticker.add(() => {
       if (!drifting) return;
       pcx += (ptx - pcx) * .055; pcy += (pty - pcy) * .055;
-      U.uShift.value = [-pcx * .012, -pcy * .012];
+      U.uShift.value = [-pcx * .012 + jx, -pcy * .012 + jy];
       need = true;
       if (Math.abs(ptx - pcx) + Math.abs(pty - pcy) < .0005) drifting = false;
     });
   }
+  // ---------- the TV look (reference 23-51 video): the picture never sits still — grain moves ~24 times a second,
+  // it trembles by a fraction of a pixel, flickers faintly, and every few seconds one thin strip glitches ----------
+  let tvLast = 0, tvNextGlitch = 3 + Math.random() * 4, tvGlitch = 0, jx = 0, jy = 0;
+  if (!reduce) gsap.ticker.add(t => {
+    if (U.uDone.value < .5 || t - tvLast < .042) return;
+    const dt = t - tvLast; tvLast = t;
+    jx = (Math.random() - .5) * .7 / innerWidth; jy = (Math.random() - .5) * .5 / innerHeight;
+    U.uTv.value = [(t * 24 | 0) % 997, (Math.random() - .5) * .025, 0];
+    if (tvGlitch > 0) { tvGlitch -= 1; U.uTv.value[2] = (Math.random() - .5) * 2; }
+    else if ((tvNextGlitch -= dt) <= 0) { tvNextGlitch = 4 + Math.random() * 6; tvGlitch = 2 + (Math.random() * 3 | 0); U.uBand.value = [Math.random() * .85, .015 + Math.random() * .05]; }
+    U.uShift.value = [-pcx * .012 + jx, -pcy * .012 + jy];
+    need = true;
+  });
   { const w0 = window.__shellWake; if (w0) window.__shellWake = () => { w0(); need = true; }; }   // coming back on screen: draw at once
   function finish() {
     busy = false; need = true; U.uDone.value = 1;

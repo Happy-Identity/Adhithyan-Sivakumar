@@ -6,17 +6,18 @@
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 
-type Key = 'index' | 'about' | 'portfolio' | 'privacy'
+type Key = 'home' | 'index' | 'about' | 'portfolio' | 'privacy'
 type Mode = 'normal' | 'embed'
 type Frame = { el: HTMLIFrameElement; mode: Mode; loaded: boolean; dirty: boolean; waiters: (() => void)[] }
 type W = Window & Record<string, any>
 
-const KEYS: Key[] = ['index', 'about', 'portfolio', 'privacy']
-const ROUTE: Record<Key, string> = { index: '/', about: '/about/', portfolio: '/portfolio/', privacy: '/privacy/' }
+const KEYS: Key[] = ['home', 'index', 'about', 'portfolio', 'privacy']
+const ROUTE: Record<Key, string> = { home: '/', index: '/contacts/', about: '/about/', portfolio: '/portfolio/', privacy: '/privacy/' }   // 'index' is the Contacts screen
 const BASE = process.env.NEXT_PUBLIC_BASE || ''
 const keyOf = (path: string): Key => {
   const seg = path.replace(/\/+$/, '').split('/').pop() || ''
-  return (KEYS as string[]).includes(seg) ? (seg as Key) : 'index'
+  if (seg === 'contacts') return 'index'
+  return (['about', 'portfolio', 'privacy'] as string[]).includes(seg) ? (seg as Key) : 'home'
 }
 
 export default function Shell() {

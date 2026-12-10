@@ -268,7 +268,7 @@
     const url = new URL(a.href, location.href);
     if (url.origin !== location.origin || url.hash && page(url.href) === here) return;
     const to = page(url.href);
-    if (!/^(index|about|portfolio|privacy)\.html$/.test(to) || to === here) return;
+    if (!/^(home|index|about|portfolio|privacy)\.html$/.test(to) || to === here) return;
     if (!shell && !document.startViewTransition && !('onpagereveal' in window)) return;   // no transitions here: plain link
     e.preventDefault();
     leave(to, url.href, url.hash);

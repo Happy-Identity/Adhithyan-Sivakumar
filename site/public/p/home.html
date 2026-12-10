@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adhithyan Sivakumar — 2D &amp; motion animator</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet studio note, warm and tactile
+   IDEA: a printed contact card under a camera lens
+   PICTURE: stippled ink portrait that reacts to the cursor
+   COLOUR and TYPE: paper beige, ink brown, signal red; Outfit + Manrope
+   LAYOUT: one centred 920px column, framed boxes with corner crosses */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:root {
+  --paper: #d8ccb2;
+  --ink: #342d26;
+  --ink-muted: rgba(52, 45, 38, 0.62);
+  --line: rgba(52, 45, 38, 0.28);
+  --red: #b2341f;
+  --button: #211c18;
+  --button-text: #e9dfc9;
+  --font-body: "Manrope", system-ui, sans-serif;
+  --font-display: "Outfit", system-ui, sans-serif;
+  --content: 920px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: var(--red);
+  color: var(--paper);
+}
+
+/* ---------- Page chrome ---------- */
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  box-shadow:
+    inset 0 0 160px 30px rgba(40, 30, 18, 0.55),
+    inset 0 0 40px 6px rgba(40, 30, 18, 0.35);
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 26px 24px 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  position: relative;
+  z-index: 3;
+}
+
+.topbar a {
+  text-decoration: none;
+  color: var(--ink-muted);
+  transition: color 0.2s ease;
+}
+
+.topbar a:hover,
+.topbar a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.topbar nav {
+  display: flex;
+  gap: 6px;
+}
+
+.main {
+  width: 100%;
+  max-width: calc(var(--content) + 48px);
+  margin: 0 auto;
+  padding: 72px 24px 40px;
+}
+
+/* ---------- Meta row ---------- */
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+/* ---------- Framed boxes with corner crosses ---------- */
+
+.framed {
+  position: relative;
+  border: 1px solid var(--line);
+}
+
+.cross {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+}
+
+.cross::before,
+.cross::after {
+  content: "";
+  position: absolute;
+  background: var(--ink);
+}
+
+.cross::before {
+  left: 6px;
+  top: 0;
+  width: 1px;
+  height: 13px;
+}
+
+.cross::after {
+  top: 6px;
+  left: 0;
+  width: 13px;
+  height: 1px;
+}
+
+.cross.tl { left: -7px; top: -7px; }
+.cross.tr { right: -7px; top: -7px; }
+.cross.bl { left: -7px; bottom: -7px; }
+.cross.br { right: -7px; bottom: -7px; }
+
+.portrait {
+  height: 240px;
+}
+
+.portrait-inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* ---------- Social words ---------- */
+
+.social {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 0 0;
+  margin: 0;
+  list-style: none;
+}
+
+.social a {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 58px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--red);
+  text-decoration: none;
+  text-shadow: 0 0 14px rgba(178, 52, 31, 0.45);
+  transition: color 0.45s ease, text-shadow 0.45s ease;
+  display: inline-block;
+}
+
+.social a:hover,
+.social a:focus-visible {
+  color: #1f1a16;
+  text-shadow: 0 0 14px rgba(178, 52, 31, 0);
+  transition-duration: 0.2s;
+  outline: none;
+}
+
+/* ---------- Form ---------- */
+
+.form {
+  padding-top: 128px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  border-bottom: 1px solid var(--line);
+  transition: border-color 0.2s ease;
+}
+
+.field:focus-within {
+  border-color: var(--ink);
+}
+
+.field.name {
+  flex: 1;
+}
+
+.field.reply {
+  flex: 2;
+  gap: 14px;
+}
+
+.field-label {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.divider {
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+  flex-shrink: 0;
+}
+
+.input-wrap {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.input {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  caret-color: var(--red);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+/* Cycling placeholder */
+
+.cycling {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  transition: opacity 0.18s ease;
+}
+
+.cycling.hidden {
+  opacity: 0;
+}
+
+.cycling span {
+  display: inline-block;
+  white-space: pre;
+}
+
+@keyframes cpIn {
+  from { opacity: 0; filter: blur(6px); transform: translateY(1px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+
+@keyframes cpOut {
+  from { opacity: 1; filter: blur(0); }
+  to { opacity: 0; filter: blur(6px); }
+}
+
+/* Message box */
+
+.message {
+  margin-top: 24px;
+  background: rgba(255, 250, 238, 0.12);
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+}
+
+.message-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 24px 0;
+  position: relative;
+  z-index: 1;
+}
+
+.message-label {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.textarea {
+  flex: 1;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  resize: none;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  caret-color: var(--red);
+  min-height: 170px;
+  padding: 0 0 22px;
+}
+
+.rec-buttons {
+  display: flex;
+  gap: 24px;
+  flex-shrink: 0;
+  padding-right: 4px;
+}
+
+.rec-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 5px 12px;
+  margin: -5px -12px;
+  border-radius: 999px;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.rec-btn:hover,
+.rec-btn:focus-visible {
+  color: var(--ink);
+  background: rgba(52, 45, 38, 0.08);
+  outline: none;
+}
+
+.rec-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rec-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Recorder panel */
+
+.recorder {
+  margin: 0 24px 22px;
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recorder-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.rec-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.levels {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  flex: 1;
+  max-width: 320px;
+}
+
+.levels span {
+  flex: 1;
+  background: var(--ink);
+  border-radius: 1px;
+  min-height: 2px;
+  transition: height 0.08s linear;
+}
+
+.text-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  padding: 0;
+}
+
+.text-btn:hover {
+  color: var(--red);
+  text-decoration-color: var(--red);
+}
+
+.video-preview {
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #1c1814;
+  border-radius: 2px;
+  display: block;
+}
+
+.audio-preview {
+  width: 100%;
+  max-width: 420px;
+}
+
+.consent a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.consent a:hover {
+  color: var(--red);
+  text-decoration-color: var(--red);
+}
+
+.hint,
+.consent,
+.form-error {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink-muted);
+  margin: 0;
+}
+
+.form-error {
+  color: var(--red);
+}
+
+.submit {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  height: 84px;
+  background: var(--button);
+  color: var(--button-text);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  border-radius: 2px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(33, 28, 24, 0.25), 0 6px 16px rgba(33, 28, 24, 0.12);
+  transition: background-color 0.25s ease, opacity 0.2s ease;
+}
+
+.submit:hover:not(:disabled) {
+  background: var(--red);
+}
+
+.submit:active:not(:disabled) {
+  background: #3b1d16;
+  transition-duration: 0.08s;
+}
+
+.submit:disabled {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.submit.error {
+  background: var(--red);
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 72px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.footer a {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.footer a:hover {
+  color: var(--red);
+  text-decoration-color: var(--red);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Tablet ---------- */
+
+@media (max-width: 1199.98px) {
+  .main { padding-top: 64px; }
+  .portrait { height: 200px; }
+  .social a { font-size: 44px; }
+  .form { padding-top: 96px; }
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 809.98px) {
+  .topbar {
+    flex-direction: column;
+    gap: 6px;
+    padding: 22px 20px 0;
+  }
+  .main { padding: 48px 20px 32px; }
+  .portrait { height: 150px; }
+  .social {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding-top: 20px;
+  }
+  .social a { font-size: 52px; }
+  .form { padding-top: 64px; }
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .field-label { font-size: 18px; }
+  .message-head {
+    flex-direction: column-reverse;
+    padding: 18px 18px 0;
+    gap: 12px;
+  }
+  .rec-buttons { align-self: flex-end; }
+  .message-label { width: 100%; }
+  .textarea { min-height: 140px; }
+  .recorder { margin: 0 18px 18px; }
+  .submit { height: 68px; }
+  .footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding-top: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cycling span { animation: none !important; }
+  .rec-dot { animation: none; }
+}
+
+/* ---------- Privacy page ---------- */
+
+.privacy {
+  max-width: calc(680px + 48px);
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.privacy h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 58px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--red);
+  text-shadow: 0 0 14px rgba(178, 52, 31, 0.45);
+  margin: 0 0 40px;
+}
+
+.privacy a {
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.privacy a:hover {
+  color: var(--red);
+}
+
+.preview-note{font-size:14px;font-weight:500;color:var(--ink-muted);margin:0}
+.preview-note strong{color:var(--ink);font-weight:600}
+input[type=file]{display:none}
+
+/* ---------- TV-screen frame (rounded dark corners + heavy edge vignette) ---------- */
+
+.vignette {
+  inset: 3px;
+  border-radius: 34px;
+  box-shadow:
+    0 0 0 60px #0d0b08,
+    inset 0 0 130px 36px rgba(30, 21, 12, 0.62),
+    inset 0 0 26px 6px rgba(18, 12, 7, 0.6);
+}
+
+/* ---------- Phone layout, matched to the reference ---------- */
+
+@media (max-width: 809.98px) {
+  .vignette {
+    inset: 2px;
+    border-radius: 22px;
+    box-shadow:
+      0 0 0 60px #0d0b08,
+      inset 0 64px 38px -18px rgba(12, 9, 6, 0.94),
+      inset 0 -50px 36px -20px rgba(12, 9, 6, 0.85),
+      inset 0 0 70px 20px rgba(18, 12, 7, 0.78),
+      inset 0 0 16px 4px rgba(0, 0, 0, 0.6);
+  }
+  .topbar {
+    flex-direction: row;
+    gap: 0;
+    padding: 20px 20px 0;
+    font-size: 13px;
+    z-index: 60;
+  }
+  .topbar nav { gap: 4px; }
+  .topbar a { color: rgba(246, 235, 211, 0.72); }
+  .topbar > a:first-child, .topbar a[aria-current="page"] { color: #f6ebd3; }
+  .main { padding: 40px 20px 32px; }
+  .meta { font-size: 14px; }
+  .portrait { height: 116px; }
+  .social {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 0;
+    padding-top: 12px;
+  }
+  .social li:nth-child(even) { text-align: right; }
+  .social a { font-size: 32px; }
+  .form { padding-top: 44px; gap: 14px; }
+  .field { height: 54px; }
+  .field-label, .input, .cycling { font-size: 18px; }
+  .message { margin-top: 12px; min-height: 0; }
+  .message-head {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 18px 16px 0;
+    gap: 12px;
+  }
+  .message-label { width: auto; }
+  .textarea { font-size: 17px; min-height: 104px; }
+  .rec-buttons { align-self: flex-start; gap: 14px; padding-right: 0; }
+  .rec-btn { padding: 4px 6px; margin: -4px -6px; }
+  .rec-btn svg { width: 19px; height: 19px; }
+  .rec-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hint { font-size: 14px; }
+  .submit { height: 52px; font-size: 16px; }
+  .consent, .form-error { font-size: 12px; }
+}
+
+/* ---------- CRT TV frame (drawn by script) ---------- */
+.vignette { display: none; }
+.tv { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; image-rendering: auto; }
+
+/* ---------- Fixed menu, part of the TV ---------- */
+html { scroll-behavior: auto; }
+.topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; }
+body:not(.about) { padding-top: 48px; }
+@media (max-width: 809.98px) { body:not(.about) { padding-top: 37px; } }
+</style>
+<style>
+/* ---------- Home: the hero, and its intro (from the reference recording) ---------- */
+html, body { background: #1e1b19; height: 100%; overflow: hidden; }
+body:not(.about) { padding-top: 0; }
+.home .topbar a { color: rgba(246, 235, 211, .72); }
+.home .topbar a:hover, .home .topbar a:first-child { color: #f6ebd3; }
+.home .topbar { transition: opacity .6s ease; }
+.home.intro .topbar { opacity: 0; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+.name { position: fixed; z-index: 4; left: 2.6vw; top: 26vh; margin: 0; font-family: var(--font-display); font-weight: 600; color: #f4efe6;
+  font-size: clamp(30px, 3.3vw, 62px); letter-spacing: -0.04em; line-height: 1; pointer-events: none; opacity: 0; }
+.words { position: fixed; z-index: 4; left: 0; right: 0; top: 63vh; display: flex; align-items: baseline; padding: 0 2.6vw; pointer-events: none;
+  font-family: var(--font-display); font-weight: 600; font-size: clamp(54px, 7.2vw, 150px); letter-spacing: -0.045em; line-height: 1; color: #f3df7a;
+  text-shadow: 0 0 10px rgba(255, 218, 92, .55), 0 0 34px rgba(255, 186, 60, .35), 0 0 70px rgba(255, 160, 40, .2); }
+.words span { opacity: 0; }
+.words .amp { font-size: .5em; margin: 0 .55em 0 .5em; color: #e9d07a; }
+.words .w3 { margin-left: auto; margin-right: 1.5vw; }
+.foot { position: fixed; z-index: 4; left: 0; right: 0; bottom: 4.2vh; text-align: center; font-size: 12px; font-weight: 500; color: rgba(246, 235, 211, .55); letter-spacing: -0.01em; opacity: 0; transition: opacity .8s ease; }
+.home:not(.intro) .foot { opacity: 1; }
+@media (max-width: 809.98px) {
+  .name { top: 30vh; left: 18px; }
+  .words { top: auto; bottom: 16vh; flex-wrap: wrap; padding: 0 18px; font-size: 13.4vw; row-gap: 4px; }
+  .words .w3 { margin: 0; flex-basis: 100%; text-align: right; }
+}
+</style>
+<link rel="stylesheet" href="transitions.css?v=1796901125">
+<script src="transitions.js?v=1796901125"></script>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/three.min.js"></script>
+<link rel="stylesheet" href="vendor/lenis.css">
+</head>
+<body class="home intro">
+<header class="topbar">
+  <a href="home.html" aria-current="page">Adhithyan Sivakumar</a>
+  <nav aria-label="Main"><a href="portfolio.html">Portfolio,</a><a href="about.html">About,</a><a href="index.html">Contacts</a></nav>
+</header>
+<canvas id="stage" aria-hidden="true"></canvas>
+<p class="name" aria-hidden="true">Adhithyan Sivakumar</p>
+<h1 class="words" aria-label="2D and motion animator"><span class="w1">2D</span><span class="amp">&amp;</span><span class="w2">motion</span><span class="w3">Animator</span></h1>
+<p class="foot">2D &amp; motion animator — explainers, brand films, reels</p>
+<div class="vignette" aria-hidden="true"></div>
+<script>
+/* ---------- CRT TV frame: rounded screen with soft black edges and corner shading ---------- */
+(function () {
+  const c = document.createElement('canvas');
+  c.className = 'tv'; c.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(c);
+  const ctx = c.getContext('2d');
+  function draw() {
+    const vw = innerWidth, vh = innerHeight;
+    const q = 1 / Math.min(2, window.devicePixelRatio || 1);   // full resolution, so the corner curve is crisp
+    const W = Math.ceil(vw / q), H = Math.ceil(vh / q);
+    c.width = W; c.height = H;
+    const phone = vw < 810;
+    const s = Math.max(0.5, Math.min(1, vw / 1920));
+    const R = phone ? 5 : 40 * s;                    // screen corner radius (phone: nearly square, measured from the reference)
+    const SOFT = 2.2;                                // just enough to anti-alias the curve
+    const BOW_TOP = (phone ? 4 : 9) * s, BOW_SIDE = (phone ? 2 : 5) * s;   // CRT curvature: edges pull in toward the corners
+    const A_SIDE = phone ? 0.5 : 0.33, T_SIDE = phone ? 4 : 8 * s;   // side edges: strength, falloff
+    const A_TOP = phone ? 0.97 : 0.5, T_TOP = phone ? 28 : 13 * s;    // top/bottom edges (phone: deep fade, as on the reference)
+    const CR = 150 * s;                              // corner shading reach
+    const hw = vw / 2, hh = vh / 2;
+    const img = ctx.createImageData(W, H), d = img.data;
+    for (let j = 0; j < H; j++) {
+      const y = (j + 0.5) * q, v = (y - hh) / hh, qy0 = Math.abs(y - hh) - (hh - R);
+      for (let i = 0; i < W; i++) {
+        const x = (i + 0.5) * q, u = (x - hw) / hw;
+        const qx = Math.abs(x - hw) - (hw - R) + BOW_SIDE * v * v, qy = qy0 + BOW_TOP * u * u;
+        // signed distance to the rounded screen edge (positive = inside the screen)
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        const din = R - (Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0));
+        // how much the nearest edge is a top/bottom edge (1) or a side edge (0)
+        const wy = 1 / (1 + Math.exp(-(qy - qx) / (14 * s)));   // smooth blend, no seam at the corners
+        const A = A_SIDE + (A_TOP - A_SIDE) * wy, T = T_SIDE + (T_TOP - T_SIDE) * wy;
+        let edge;
+        if (phone) {   // phone: side and top/bottom fades combine like two layers, so the corners have no seam
+          const ds = hw - Math.abs(x - hw) - BOW_SIDE * v * v, dt = hh - Math.abs(y - hh) - BOW_TOP * u * u;
+          const es = A_SIDE * Math.exp(-Math.max(0, ds) / T_SIDE) + 0.35 * Math.exp(-Math.max(0, ds) / 0.9);   // soft fade + thin dark rim
+          const et = A_TOP * Math.exp(-Math.max(0, dt) / T_TOP);
+          const inner = 1 - (1 - Math.min(1, es)) * (1 - et);
+          edge = din >= 0 ? inner : inner + (1 - inner) * Math.min(1, -din / SOFT);
+        } else edge = din >= 0 ? A * Math.exp(-din / T) : A + (1 - A) * Math.min(1, -din / SOFT);
+        const dx = Math.min(x, vw - x), dy = Math.min(y, vh - y);
+        const corner = (phone ? 0.25 : 0.5) * Math.exp(-Math.pow(Math.hypot(dx, dy) / CR, 1.6));
+        const a = 1 - (1 - edge) * (1 - corner);
+        d[(j * W + i) * 4 + 3] = a * 255 | 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  let t; draw();
+  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
+})();
+</script>
+<script>
+/* ---------- Home intro, frame by frame from the reference recording:
+   a dark screen → the name inks in → dust gathers into the photo (brightest parts first) → the name blobs away and
+   colour bleeds in → the words ink in, glowing. Three.js draws the dust and the photo; GSAP runs the timeline.
+   It plays on the first visit of a session; coming back shows the finished picture. */
+(function () {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cv = document.getElementById('stage');
+  const nameEl = document.querySelector('.name'), words = [...document.querySelectorAll('.words span')];
+  const qs = new URLSearchParams(location.search);
+  let seen = false; try { seen = !!sessionStorage.getItem('home-intro'); } catch (e) {}
+  const playIntro = !reduce && !seen && !qs.has('hidden');
+
+  // ink blobs (the same effect as the rest of the site)
+  const svgNS = 'http://www.w3.org/2000/svg', defs = document.createElementNS(svgNS, 'svg'); let fid = 0;
+  defs.setAttribute('width', '0'); defs.setAttribute('height', '0'); defs.style.position = 'absolute'; document.body.appendChild(defs);
+  function ink(el, dir, delay, dur) {      // dir 1: ink in, -1: blob away
+    const f = document.createElementNS(svgNS, 'filter'); f.id = 'hk' + (fid++);
+    f.setAttribute('x', '-10%'); f.setAttribute('y', '-50%'); f.setAttribute('width', '120%'); f.setAttribute('height', '200%');
+    f.innerHTML = '<feGaussianBlur in="SourceGraphic" stdDeviation="0"/><feComponentTransfer><feFuncA type="linear" slope="1" intercept="0"/></feComponentTransfer>';
+    defs.appendChild(f);
+    const blur = f.firstChild, fa = f.lastChild.firstChild, o = { p: 0 };
+    const set = () => {
+      const q = dir > 0 ? 1 - o.p : o.p, k = 15 * q;
+      blur.setAttribute('stdDeviation', (9 * q).toFixed(2) + ' ' + (2.2 * q).toFixed(2));
+      fa.setAttribute('slope', (1 + k).toFixed(3)); fa.setAttribute('intercept', (-0.38 * k).toFixed(3));
+      el.style.opacity = dir > 0 ? Math.min(1, o.p / 0.18).toFixed(3) : (o.p > 0.75 ? 1 - (o.p - 0.75) / 0.25 : 1).toFixed(3);
+    };
+    el.style.filter = 'url(#' + f.id + ')'; set();
+    return gsap.to(o, { p: 1, duration: dur, delay, ease: dir > 0 ? 'power2.out' : 'power1.in', onUpdate: set,
+      onComplete: () => { el.style.filter = ''; if (dir > 0) el.style.opacity = '1'; f.remove(); } });
+  }
+
+  // ---------- Three.js: the photo plane and the dust ----------
+  const img = new Image(); img.src = 'home-hero.jpg';
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  const cam = new THREE.Camera(), scene = new THREE.Scene();
+  const U = { uImg: { value: null }, uCover: { value: [1, 1, 0, 0] }, uGray: { value: playIntro ? 0 : 1 }, uColor: { value: playIntro ? 0 : 1 },
+              uSmear: { value: 0 }, uT: { value: 0 }, uDust: { value: 0 }, uRes: { value: [1, 1] }, uDpr: { value: 1 }, uSize: { value: 1.9 }, uDrift: { value: 0 } };
+  const vert = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
+  // the photo: dark → grainy black and white → colour bleeding in with a sideways smear
+  const photo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false, vertexShader: vert,
+    fragmentShader: `precision highp float;
+uniform sampler2D uImg; uniform vec4 uCover; uniform float uGray, uColor, uSmear, uT; uniform vec2 uRes; out vec4 o;
+float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1. - uv.y;
+  vec2 t = uv * uCover.xy + uCover.zw;                                   // cover the screen
+  float row = floor(gl_FragCoord.y / 3.);
+  float sm = uSmear * (h(vec2(row, 7.)) - .5) * .09;                    // colour arrives smeared sideways, row by row
+  vec3 c = texture(uImg, t + vec2(sm, 0.)).rgb;
+  float l = dot(texture(uImg, t).rgb, vec3(.299, .587, .114));
+  float g = h(gl_FragCoord.xy + floor(uT * 24.)) - .5;                 // film grain on the black-and-white stage
+  vec3 bw = vec3(clamp(l * 1.15 + g * .16, 0., 1.));
+  vec3 base = vec3(.118, .106, .098);                                    // the dark loading screen
+  vec3 col = mix(base, bw, uGray);
+  col = mix(col, c, uColor);
+  o = vec4(col, 1.);
+}` }));
+  scene.add(photo);
+  // the dust: specks drift in from all over and settle where the picture is brightest first
+  let dust = null;
+  function makeDust(pix, w, h) {
+    const n = innerWidth < 810 ? 32000 : 80000, pos = new Float32Array(n * 3), tgt = new Float32Array(n * 2), dl = new Float32Array(n);
+    let k = 0, guard = 0;
+    while (k < n && guard++ < n * 40) {
+      const x = Math.random() * w | 0, y = Math.random() * h | 0, i = (y * w + x) * 4;
+      const l = (pix[i] * .299 + pix[i + 1] * .587 + pix[i + 2] * .114) / 255;
+      if (Math.random() > Math.pow(l, 1.25) * 1.6) continue;              // brighter = more specks
+      tgt[k * 2] = x / w; tgt[k * 2 + 1] = y / h;
+      pos[k * 3] = Math.random(); pos[k * 3 + 1] = Math.random(); pos[k * 3 + 2] = Math.random();
+      dl[k] = (1 - l) * .55 + Math.random() * .25;                         // bright parts arrive first
+      k++;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('tgt', new THREE.BufferAttribute(tgt, 2)); g.setAttribute('dl', new THREE.BufferAttribute(dl, 1));
+    g.setDrawRange(0, k);
+    dust = new THREE.Points(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `precision highp float;
+in vec3 position; in vec2 tgt; in float dl;
+uniform vec4 uCover; uniform float uT, uDust, uSize, uDpr, uDrift; out float va;
+void main(){
+  float p = clamp((uT - dl) / .55, 0., 1.); p = 1. - pow(1. - p, 3.);
+  vec2 s = (tgt - uCover.zw) / uCover.xy;                                // where this speck belongs, on screen (0..1)
+  vec2 from = position.xy + vec2(sin(position.z * 40. + uT * 3.), cos(position.z * 31. + uT * 2.)) * .04;
+  vec2 q = mix(from, s, p) + vec2(sin(uDrift * 2. + position.z * 9.), cos(uDrift * 1.7 + position.z * 7.)) * .0015 * (1. - p * .7);
+  gl_Position = vec4(q.x * 2. - 1., 1. - q.y * 2., 0., 1.);
+  gl_PointSize = uSize * uDpr * (.8 + position.z * .9);
+  va = (.35 + .65 * p) * uDust * smoothstep(0., .08, uT - dl + .08);
+}`,
+      fragmentShader: `precision highp float; in float va; out vec4 o;
+void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .15, length(d)); o = vec4(vec3(.92) * a * va, a * va); }` }));
+    scene.add(dust);
+  }
+  function size() {
+    const dpr = Math.min(1.5, devicePixelRatio || 1); renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false);
+    U.uRes.value = [innerWidth * dpr, innerHeight * dpr]; U.uDpr.value = dpr;
+    if (img.naturalWidth) {     // cover the screen with the photo, keeping the face in view
+      const ia = img.naturalWidth / img.naturalHeight, sa = innerWidth / innerHeight;
+      const sx = sa > ia ? 1 : sa / ia, sy = sa > ia ? ia / sa : 1;
+      U.uCover.value = [sx, sy, (1 - sx) / 2, (1 - sy) * .35];
+    }
+  }
+  const draw = () => renderer.render(scene, cam);
+  img.onload = () => {
+    const t = new THREE.Texture(img); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+    U.uImg.value = t; size();
+    if (!playIntro) { finish(); return; }
+    const c = document.createElement('canvas'), w = 320, h = Math.round(320 * img.naturalHeight / img.naturalWidth);
+    c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+    makeDust(x.getImageData(0, 0, w, h).data, w, h);
+    intro();
+  };
+  addEventListener('resize', () => { size(); draw(); });
+  gsap.ticker.add(t => { U.uDrift.value = t; draw(); });
+
+  function finish() {
+    document.body.classList.remove('intro');
+    words.forEach(w => { w.style.opacity = '1'; });
+    U.uGray.value = 1; U.uColor.value = 1; U.uDust.value = 0;
+  }
+  function intro() {
+    try { sessionStorage.setItem('home-intro', '1'); } catch (e) {}
+    const tl = gsap.timeline({ delay: .35 });
+    tl.add(ink(nameEl, 1, 0, .6), 0)                                                       // the name inks in
+      .to(U.uDust, { value: 1, duration: .4 }, .2)
+      .to(U.uT, { value: 1.45, duration: 2.8, ease: 'none' }, .2)                          // the dust gathers into the photo
+      .to(U.uGray, { value: 1, duration: .8, ease: 'power1.in' }, 2.35)                     // the black-and-white picture shows through
+      .to(U.uDust, { value: 0, duration: .5 }, 2.75)
+      .add(ink(nameEl, -1, 0, .35), 2.75)                                                   // the name blobs away
+      .set(U.uSmear, { value: 1 }, 2.85)
+      .to(U.uColor, { value: 1, duration: .75, ease: 'power2.out' }, 2.85)                  // colour bleeds in…
+      .to(U.uSmear, { value: 0, duration: .9, ease: 'power2.out' }, 2.85)                   // …smeared sideways, settling
+      .add(() => document.body.classList.remove('intro'), 3.1)
+      .add(words.map((w, i) => ink(w, 1, i * .09, .7)), 3.05)                               // the words ink in, glowing
+      .add(() => { if (dust) { scene.remove(dust); dust.geometry.dispose(); dust = null; } }, 4.2);
+  }
+})();
+</script>
+<script src="vendor/lenis.min.js"></script>
+<script src="smooth.js"></script>
+</body>
+</html>
